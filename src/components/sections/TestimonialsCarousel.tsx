@@ -1,0 +1,113 @@
+"use client";
+
+import useEmblaCarousel from "embla-carousel-react";
+import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { DEMO_TESTIMONIALS } from "@/lib/data/demo-data";
+import type { SiteSettings } from "@/types/database";
+
+export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: "start",
+    loop: true,
+  });
+
+  return (
+    <section className="py-16 sm:py-24">
+      <div className="vv-wrap">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+          <div>
+            <span className="vv-tag">CLIENT PERSPECTIVES</span>
+            <h2 className="mt-4 text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]">
+              Trusted by Buyers in{" "}
+              <span className="text-[#0284C7]">Coimbatore.</span>
+            </h2>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#737373]">
+              <span className="inline-flex items-center gap-1 text-[#F2B705]">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Star key={i} className="h-4 w-4 fill-current" />
+                ))}
+              </span>
+              <span className="font-medium text-[#111111]">
+                5.0 rating on Google Business Profile
+              </span>
+              <span className="rounded-full bg-[#F4F7FA] border border-[#E2E8F0] px-2.5 py-0.5 text-[11px] font-medium text-[#737373]">
+                Sample Placeholder Cards
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => emblaApi?.scrollPrev()}
+              aria-label="Previous testimonial"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#111111] hover:border-[#38BDF8] hover:bg-[#E0F2FE] transition-colors"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => emblaApi?.scrollNext()}
+              aria-label="Next testimonial"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#111111] hover:border-[#38BDF8] hover:bg-[#E0F2FE] transition-colors"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <a
+              href={settings.google_business_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#090D12] text-white px-5 py-3 text-sm font-medium hover:bg-[#0284C7] transition-colors"
+            >
+              View Google Reviews ↗
+            </a>
+          </div>
+        </div>
+
+        <div className="overflow-hidden" ref={emblaRef}>
+          <div className="flex -ml-5">
+            {DEMO_TESTIMONIALS.map((item) => (
+              <div
+                key={item.id}
+                className="pl-5 flex-[0_0_88%] sm:flex-[0_0_50%] lg:flex-[0_0_33.333%]"
+              >
+                <div className="h-full flex flex-col justify-between rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] p-7">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5 text-[#F2B705]">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <Star key={i} className="h-4 w-4 fill-current" />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#0284C7]">
+                        {item.tag}
+                      </span>
+                    </div>
+
+                    <p className="mt-5 text-[16px] sm:text-[17px] leading-[1.6] text-[#111111]">
+                      &ldquo;{item.quote}&rdquo;
+                    </p>
+                  </div>
+
+                  <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm">
+                      VV
+                    </span>
+                    <div>
+                      <p className="text-[14px] font-medium text-[#111111]">
+                        {item.name}
+                      </p>
+                      <p className="text-[12px] text-[#737373]">
+                        {item.location} · Placeholder Preview
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

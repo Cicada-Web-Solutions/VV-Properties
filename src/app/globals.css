@@ -1,26 +1,158 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #ffffff;
+  --surface: #f4f7fa;
+  --surface-2: #eef3f8;
+  --dark: #090d12;
+  --dark-2: #121821;
+  --ink: #111111;
+  --muted: #737373;
+  --line: #e2e8f0;
+  --sky: #38bdf8;
+  --sky-deep: #0284c7;
+  --sky-light: #e0f2fe;
+  --radius-card: 28px;
+  --radius-sm: 18px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-sky-brand: var(--sky);
+  --color-sky-deep: var(--sky-deep);
+  --color-sky-light: var(--sky-light);
+  --color-surface: var(--surface);
+  --color-dark: var(--dark);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-outfit), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-outfit), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  scroll-behavior: auto;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-outfit), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (min-width: 980px) {
+  body {
+    font-size: 17px;
+  }
+}
+
+.vv-wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 640px) {
+  .vv-wrap {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+/* Section Tag Pill matching Builders Pollachi visual language */
+.vv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.vv-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--sky-deep);
+  flex-shrink: 0;
+}
+
+.vv-tag-dark {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.vv-tag-dark::before {
+  background-color: var(--sky);
+}
+
+/* Marquee animation */
+@keyframes vv-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.vv-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: vv-marquee 42s linear infinite;
+}
+
+.vv-marquee-wrap:hover .vv-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Pulse ring for video play triggers */
+@keyframes vv-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.vv-pulse-ring {
+  animation: vv-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .vv-marquee-track,
+  .vv-pulse-ring {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }

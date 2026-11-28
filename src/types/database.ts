@@ -1,0 +1,171 @@
+export type PropertyType =
+  | "Residential Plot"
+  | "House"
+  | "Villa"
+  | "Apartment"
+  | "Commercial Property"
+  | "Agricultural Land"
+  | "Other";
+
+export type AvailabilityStatus = "Available" | "Booked" | "Sold";
+
+export type ReelCategory =
+  | "Property Tour"
+  | "Site Walkthrough"
+  | "Customer Testimonial"
+  | "Location Highlight"
+  | "Latest Update";
+
+export type ReelSourceType = "instagram" | "hosted_video" | "uploaded_video";
+
+export type EnquiryStatus = "New" | "Contacted" | "Qualified" | "Closed";
+
+export interface PropertyImage {
+  id: string;
+  property_id: string;
+  image_url: string;
+  alt_text: string;
+  is_cover: boolean;
+  display_order: number;
+  created_at?: string;
+}
+
+export interface Property {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  short_description: string;
+  property_type: PropertyType;
+  location: string;
+  micro_location: string | null;
+  price: number | null;
+  price_label: string | null;
+  price_on_request: boolean;
+  area_value: number | null;
+  area_unit: string;
+  plot_dimensions: string | null;
+  availability_status: AvailabilityStatus;
+  is_featured: boolean;
+  is_published: boolean;
+  amenities: string[];
+  nearby_landmarks: string[];
+  approval_details: string | null;
+  map_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  cover_image_url: string | null;
+  images?: PropertyImage[];
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Reel {
+  id: string;
+  title: string;
+  description: string;
+  category: ReelCategory;
+  location: string | null;
+  source_type: ReelSourceType;
+  instagram_url: string | null;
+  video_url: string | null;
+  thumbnail_url: string;
+  duration_label: string | null;
+  display_order: number;
+  is_published: boolean;
+  property_id: string | null;
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Enquiry {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  property_id: string | null;
+  property_title: string | null;
+  interested_property_type: string | null;
+  preferred_location: string | null;
+  budget_range: string | null;
+  message: string;
+  status: EnquiryStatus;
+  internal_notes: string;
+  source_page: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SiteSettings {
+  id: number;
+  business_name: string;
+  logo_url: string;
+  phone: string;
+  whatsapp_number: string;
+  email: string;
+  office_address: string;
+  business_hours: string;
+  google_business_url: string;
+  google_maps_embed_url: string;
+  instagram_url: string;
+  instagram_handle: string;
+  facebook_url: string;
+  youtube_url: string;
+  updated_at?: string;
+}
+
+export interface PropertyFilterParams {
+  search?: string;
+  location?: string;
+  propertyType?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  budgetRange?: string;
+  availability?: string;
+  featuredOnly?: boolean;
+  sort?: "newest" | "price_asc" | "price_desc" | "featured";
+  page?: number;
+  pageSize?: number;
+}
+
+export const PROPERTY_TYPES: PropertyType[] = [
+  "Residential Plot",
+  "House",
+  "Villa",
+  "Apartment",
+  "Commercial Property",
+  "Agricultural Land",
+  "Other",
+];
+
+export const AVAILABILITY_STATUSES: AvailabilityStatus[] = [
+  "Available",
+  "Booked",
+  "Sold",
+];
+
+export const REEL_CATEGORIES: ReelCategory[] = [
+  "Property Tour",
+  "Site Walkthrough",
+  "Customer Testimonial",
+  "Location Highlight",
+  "Latest Update",
+];
+
+export const ENQUIRY_STATUSES: EnquiryStatus[] = [
+  "New",
+  "Contacted",
+  "Qualified",
+  "Closed",
+];
+
+export const BUDGET_RANGES = [
+  { label: "All Budgets", value: "", min: undefined, max: undefined },
+  { label: "Under ₹25 Lakhs", value: "under-25l", min: 0, max: 2500000 },
+  { label: "₹25L – ₹50 Lakhs", value: "25l-50l", min: 2500000, max: 5000000 },
+  { label: "₹50L – ₹1 Crore", value: "50l-1cr", min: 5000000, max: 10000000 },
+  { label: "₹1 Crore – ₹2.5 Crore", value: "1cr-2.5cr", min: 10000000, max: 25000000 },
+  { label: "Above ₹2.5 Crore", value: "above-2.5cr", min: 25000000, max: undefined },
+] as const;

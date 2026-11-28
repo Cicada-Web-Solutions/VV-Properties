@@ -1,0 +1,115 @@
+import { z } from "zod";
+import {
+  AVAILABILITY_STATUSES,
+  ENQUIRY_STATUSES,
+  PROPERTY_TYPES,
+  REEL_CATEGORIES,
+} from "@/types/database";
+
+export const enquirySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter your name (at least 2 characters).")
+    .max(120, "Name is too long."),
+  phone: z
+    .string()
+    .trim()
+    .min(8, "Please enter a valid phone or WhatsApp number.")
+    .max(20, "Phone number is too long."),
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address.")
+    .optional()
+    .or(z.literal("")),
+  property_id: z.string().optional().nullable(),
+  property_title: z.string().max(200).optional().nullable(),
+  interested_property_type: z.string().max(100).optional().nullable(),
+  preferred_location: z.string().max(120).optional().nullable(),
+  budget_range: z.string().max(80).optional().nullable(),
+  message: z
+    .string()
+    .trim()
+    .max(2000, "Message must be under 2000 characters.")
+    .default(""),
+  source_page: z.string().max(200).optional().nullable(),
+});
+
+export type EnquiryFormValues = z.infer<typeof enquirySchema>;
+
+export const propertySchema = z.object({
+  title: z.string().trim().min(3, "Title is required.").max(180),
+  slug: z
+    .string()
+    .trim()
+    .min(3, "Slug is required.")
+    .max(200)
+    .regex(/^[a-z0-9-]+$/, "Slug may only contain lowercase letters, numbers, and hyphens."),
+  short_description: z.string().trim().max(320).default(""),
+  description: z.string().trim().min(10, "Description is required.").max(10000),
+  property_type: z.enum(PROPERTY_TYPES as [string, ...string[]]),
+  location: z.string().trim().min(2, "Location is required.").max(120),
+  micro_location: z.string().trim().max(120).optional().nullable(),
+  price: z.coerce.number().min(0).optional().nullable(),
+  price_label: z.string().trim().max(80).optional().nullable(),
+  price_on_request: z.boolean().default(false),
+  area_value: z.coerce.number().min(0).optional().nullable(),
+  area_unit: z.string().trim().min(1).max(30).default("sq ft"),
+  plot_dimensions: z.string().trim().max(80).optional().nullable(),
+  availability_status: z.enum(AVAILABILITY_STATUSES as [string, ...string[]]),
+  is_featured: z.boolean().default(false),
+  is_published: z.boolean().default(true),
+  amenities: z.array(z.string().trim().min(1)).default([]),
+  nearby_landmarks: z.array(z.string().trim().min(1)).default([]),
+  approval_details: z.string().trim().max(500).optional().nullable(),
+  map_url: z.string().trim().max(500).optional().nullable(),
+  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  cover_image_url: z.string().trim().max(1000).optional().nullable(),
+});
+
+export type PropertyInput = z.infer<typeof propertySchema>;
+
+export const reelSchema = z.object({
+  title: z.string().trim().min(2, "Title is required.").max(160),
+  description: z.string().trim().max(600).default(""),
+  category: z.enum(REEL_CATEGORIES as [string, ...string[]]),
+  location: z.string().trim().max(120).optional().nullable(),
+  source_type: z.enum(["instagram", "hosted_video", "uploaded_video"]),
+  instagram_url: z.string().trim().max(500).optional().nullable(),
+  video_url: z.string().trim().max(1000).optional().nullable(),
+  thumbnail_url: z.string().trim().min(1, "Thumbnail image is required.").max(1000),
+  duration_label: z.string().trim().max(24).optional().nullable(),
+  display_order: z.coerce.number().int().min(0).default(0),
+  is_published: z.boolean().default(true),
+  property_id: z.string().optional().nullable(),
+});
+
+export type ReelInput = z.infer<typeof reelSchema>;
+
+export const enquiryUpdateSchema = z.object({
+  status: z.enum(ENQUIRY_STATUSES as [string, ...string[]]),
+  internal_notes: z.string().max(4000).default(""),
+});
+
+export const siteSettingsSchema = z.object({
+  business_name: z.string().trim().min(2).max(120),
+  logo_url: z.string().trim().min(1).max(1000),
+  phone: z.string().trim().max(40).default(""),
+  whatsapp_number: z.string().trim().max(40).default(""),
+  email: z.string().trim().max(140).default(""),
+  office_address: z.string().trim().max(300).default(""),
+  business_hours: z.string().trim().max(120).default(""),
+  google_business_url: z.string().trim().max(500).default(""),
+  google_maps_embed_url: z.string().trim().max(1000).default(""),
+  instagram_url: z.string().trim().max(500).default(""),
+  instagram_handle: z.string().trim().max(80).default(""),
+  facebook_url: z.string().trim().max(500).default(""),
+  youtube_url: z.string().trim().max(500).default(""),
+});
+
+export const adminLoginSchema = z.object({
+  email: z.string().trim().email("Please enter a valid admin email."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
+});
