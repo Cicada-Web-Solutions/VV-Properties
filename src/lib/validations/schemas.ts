@@ -99,10 +99,14 @@ export const siteSettingsSchema = z.object({
   hero_images: z
     .array(z.string().trim().min(1).max(1000))
     .min(1)
-    .max(6)
+    .max(10)
     .default([
       "/images/hero-villa.jpg",
       "/images/villa-duplex.jpg",
+      "/images/intro-courtyard.jpg",
+      "/images/independent-house.jpg",
+      "/images/plot-layout.jpg",
+      "/images/commercial-hub.jpg",
       "/images/cta-twilight.jpg",
     ]),
   phone: z.string().trim().max(40).default(""),
@@ -111,6 +115,7 @@ export const siteSettingsSchema = z.object({
   office_address: z.string().trim().max(300).default(""),
   business_hours: z.string().trim().max(120).default(""),
   google_business_url: z.string().trim().max(500).default(""),
+  google_place_id: z.string().trim().max(200).default(""),
   google_maps_embed_url: z.string().trim().max(1000).default(""),
   instagram_url: z.string().trim().max(500).default(""),
   instagram_handle: z.string().trim().max(80).default(""),

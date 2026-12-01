@@ -12,18 +12,19 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import { AnimatedCounter } from "@/components/animations/AnimatedCounter";
 import { PropertyCard } from "@/components/properties/PropertyCard";
+import { SERVICES_DATA } from "@/lib/data/services-data";
 import type { Property } from "@/types/database";
 import { cn } from "@/lib/utils/format";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const MARQUEE_ITEMS = [
-  { label: "Residential Plots", image: "/images/plot-layout.jpg" },
-  { label: "Contemporary Villas", image: "/images/villa-duplex.jpg" },
-  { label: "Independent Houses", image: "/images/independent-house.jpg" },
-  { label: "Commercial Spaces", image: "/images/commercial-hub.jpg" },
-  { label: "Land Investments", image: "/images/land-investment.jpg" },
-  { label: "Coimbatore · Tamil Nadu", image: "/images/intro-courtyard.jpg" },
+  { label: "Brokerage Services", image: "/images/service-brokerage.jpg" },
+  { label: "Rent & Lease", image: "/images/service-lease.jpg" },
+  { label: "DTCP & LPA Approvals", image: "/images/service-approval.jpg" },
+  { label: "Legal Liaison", image: "/images/service-liaison.jpg" },
+  { label: "Deed Registration", image: "/images/service-registration.jpg" },
+  { label: "Property Management", image: "/images/service-pmc.jpg" },
 ];
 
 const WHY_CHOOSE_ITEMS = [
@@ -61,36 +62,36 @@ const CATEGORIES = [
   {
     title: "Residential Plots",
     subtitle: "Well-planned plotted layouts in growing Coimbatore neighbourhoods.",
-    href: "/properties?type=Residential+Plot",
+    href: "/projects/plots-and-villas?type=Residential+Plot",
     image: "/images/plot-layout.jpg",
     index: "01",
   },
   {
     title: "Residential Houses",
     subtitle: "Independent family homes crafted for everyday comfort and privacy.",
-    href: "/properties?type=House",
+    href: "/projects/plots-and-villas?type=House",
     image: "/images/independent-house.jpg",
     index: "02",
   },
   {
     title: "Villas",
     subtitle: "Contemporary luxury residences with generous indoor-outdoor living.",
-    href: "/properties?type=Villa",
+    href: "/projects/plots-and-villas?type=Villa",
     image: "/images/villa-duplex.jpg",
     index: "03",
   },
   {
     title: "Commercial Properties",
     subtitle: "High-visibility retail, studio, and office spaces along key corridors.",
-    href: "/properties?type=Commercial+Property",
+    href: "/projects/plots-and-villas?type=Commercial+Property",
     image: "/images/commercial-hub.jpg",
     index: "04",
   },
   {
-    title: "Land Investments",
-    subtitle: "Strategic land parcels selected for long-term value appreciation.",
-    href: "/properties?type=Agricultural+Land",
-    image: "/images/land-investment.jpg",
+    title: "Farmlands",
+    subtitle: "Managed acreage & fertile investment parcels near the Western Ghats.",
+    href: "/projects/farmlands",
+    image: "/images/farmland-estate.jpg",
     index: "05",
   },
 ];
@@ -125,14 +126,13 @@ export function IntroSection() {
           <ScrollReveal className="space-y-6">
             <p className="text-[18px] sm:text-[20px] leading-[1.55] text-[#111111] font-normal">
               V.V Properties helps families, homeowners, and investors discover
-              residential and commercial opportunities across Coimbatore, Tamil
-              Nadu.
+              residential, farmland, and commercial opportunities across
+              Coimbatore, Tamil Nadu.
             </p>
             <p className="text-[16px] leading-[1.65] text-[#737373]">
-              Whether you are searching for a serene residential plot near the
-              Western Ghats foothills, a contemporary villa, an independent
-              house, or a well-connected commercial asset, our team focuses on
-              clarity, site familiarity, and responsive guidance.
+              From brokerage, rent &amp; lease, and DTCP/LPA approvals to legal
+              liaison, deed registration, and property management consultancy,
+              our team brings structure and clarity at every step.
             </p>
 
             <div className="grid grid-cols-2 gap-4 pt-2">
@@ -191,13 +191,202 @@ export function IntroSection() {
   );
 }
 
+/**
+ * Our Services Section — styled directly like Builders Pollachi's
+ * signature `.cards3` showcase (01.–06. top index rule, alternating dark/sky/photo/surface cards,
+ * notched bottom-right circular arrow button, hover lift -6px + 45deg arrow spin).
+ */
+export function ServicesSection() {
+  const cardsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = cardsRef.current;
+    if (!el) return;
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced) return;
+
+    const cards = el.querySelectorAll("[data-svc-card]");
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        cards,
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          stagger: 0.1,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 84%",
+            once: true,
+          },
+        }
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, []);
+
+  return (
+    <section id="our-services" className="py-16 sm:py-24">
+      <div className="vv-wrap">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-end mb-12">
+          <ScrollReveal>
+            <span className="vv-tag">OUR SERVICES</span>
+          </ScrollReveal>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <TextReveal
+              as="h2"
+              text={"Complete Real Estate\nAdvisory & Execution."}
+              highlightWords={["Execution"]}
+              className="text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
+            />
+            <MagneticButton
+              href="/services"
+              variant="white-arrow"
+              showArrowCircle
+            >
+              All Services
+            </MagneticButton>
+          </div>
+        </div>
+
+        <div
+          ref={cardsRef}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
+          {SERVICES_DATA.map((service, idx) => {
+            // Alternate card styling inspired by Builders Pollachi's .cards3
+            const mode = idx % 3;
+            const isDark = mode === 0;
+            const isSky = mode === 1;
+            const isPhoto = mode === 2;
+
+            return (
+              <Link
+                key={service.slug}
+                href={`/services/${service.slug}`}
+                data-svc-card
+                className={cn(
+                  "group relative flex flex-col justify-between min-h-[430px] rounded-[28px] overflow-hidden transition-all duration-300 hover:-translate-y-1.5",
+                  isDark && "bg-[#090D12] text-white",
+                  isSky && "bg-[#38BDF8] text-[#090D12]",
+                  isPhoto && "bg-[#090D12] text-white"
+                )}
+              >
+                {/* Photo Card Background Overlay */}
+                {isPhoto && (
+                  <>
+                    <Image
+                      src={service.image}
+                      alt={service.title}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-[#090D12]/65 via-[#090D12]/45 to-[#090D12]/92" />
+                  </>
+                )}
+
+                <div className="relative z-10 p-7 sm:p-8 flex-1 flex flex-col justify-between">
+                  {/* Top Index + Hairline Rule */}
+                  <div>
+                    <div
+                      className={cn(
+                        "pb-4 border-b text-[13px] font-medium tracking-[0.12em]",
+                        isSky
+                          ? "border-[#090D12]/25 text-[#090D12]"
+                          : "border-white/25 text-white/80"
+                      )}
+                    >
+                      {service.index}.
+                    </div>
+
+                    <h3 className="mt-6 text-[26px] sm:text-[28px] font-medium leading-[1.15] tracking-[-0.02em]">
+                      {service.title}
+                    </h3>
+
+                    <ul
+                      className={cn(
+                        "mt-4 space-y-1.5 text-[14.5px] leading-snug",
+                        isSky ? "text-[#090D12]/85" : "text-white/80"
+                      )}
+                    >
+                      {service.deliverables.slice(0, 5).map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <span
+                            className={cn(
+                              "mt-1.5 h-1.5 w-1.5 rounded-full shrink-0",
+                              isSky ? "bg-[#090D12]" : "bg-[#38BDF8]"
+                            )}
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Underlined CTA link */}
+                  <div className="pt-6">
+                    <span
+                      className={cn(
+                        "inline-block text-[15px] font-medium underline underline-offset-4 decoration-1 transition-opacity group-hover:opacity-80",
+                        isSky ? "text-[#090D12]" : "text-white"
+                      )}
+                    >
+                      Explore service
+                    </span>
+                  </div>
+                </div>
+
+                {/* Bottom-Bleed Rounded Photo on Sky Card (exact Builders Pollachi card 02 composition) */}
+                {isSky && (
+                  <div className="relative h-36 w-full overflow-hidden rounded-t-[24px] mt-1">
+                    <Image
+                      src={service.image}
+                      alt={service.title}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                )}
+
+                {/* Signature Notched Floating Circular Arrow Button */}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-0 right-0 z-20 flex h-16 w-16 items-center justify-center rounded-full border-[8px] border-white transition-transform duration-300 group-hover:rotate-45",
+                    isSky
+                      ? "bg-[#090D12] text-[#38BDF8]"
+                      : "bg-[#38BDF8] text-[#090D12]"
+                  )}
+                >
+                  <ArrowUpRight className="h-5 w-5 stroke-[2.2]" />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function FeaturedPropertiesSection({
   properties,
 }: {
   properties: Property[];
-  usingDemoData?: boolean;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
+
+  const featuredList = properties.filter((p) => p.is_featured);
+  const displayProperties = (
+    featuredList.length > 0 ? featuredList : properties
+  ).slice(0, 3);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -228,14 +417,14 @@ export function FeaturedPropertiesSection({
     }, el);
 
     return () => ctx.revert();
-  }, [properties]);
+  }, [displayProperties.length]);
 
   return (
     <section className="py-16 sm:py-24 bg-[#F4F7FA]/70 border-y border-[#E2E8F0]/70">
       <div className="vv-wrap">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
           <div>
-            <span className="vv-tag">OUR PROPERTIES</span>
+            <span className="vv-tag">FEATURED PROPERTIES</span>
             <TextReveal
               as="h2"
               text="Explore Places Worth Owning."
@@ -245,11 +434,11 @@ export function FeaturedPropertiesSection({
           </div>
 
           <MagneticButton
-            href="/properties"
+            href="/projects/plots-and-villas"
             variant="white-arrow"
             showArrowCircle
           >
-            View All Properties
+            View All Projects
           </MagneticButton>
         </div>
 
@@ -257,7 +446,7 @@ export function FeaturedPropertiesSection({
           ref={gridRef}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         >
-          {properties.slice(0, 6).map((property) => (
+          {displayProperties.map((property) => (
             <div key={property.id} data-prop-card>
               <PropertyCard property={property} />
             </div>
@@ -346,12 +535,11 @@ export function WhyChooseSection() {
               />
             </div>
             <p className="text-[15px] sm:text-[16px] text-white/70 max-w-md">
-              A focused, buyer-first approach to discovering plots, homes, and
-              commercial real estate in Coimbatore.
+              A focused, buyer-first approach to discovering plots, homes,
+              farmlands, and commercial real estate in Coimbatore.
             </p>
           </div>
 
-          {/* Cleanly aligned 4-Column Architectural Track — ball glides along line on hover */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-7">
             {WHY_CHOOSE_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -362,13 +550,11 @@ export function WhyChooseSection() {
                   data-stat-item
                   className="group relative pl-6 py-2 flex flex-col justify-between"
                 >
-                  {/* Vertical Track Line */}
                   <div
                     data-stat-line
                     className="absolute left-0 top-1 bottom-1 w-px origin-bottom bg-white/25 transition-colors duration-300 group-hover:bg-[#38BDF8]/70"
                   />
 
-                  {/* Moving Ball on the Vertical Line */}
                   <span
                     aria-hidden="true"
                     className="absolute -left-[4.5px] top-2 h-[10px] w-[10px] rounded-full bg-white transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:top-[calc(100%-18px)] group-hover:bg-[#38BDF8] group-hover:scale-125 group-hover:shadow-[0_0_16px_rgba(56,189,248,0.95)]"
@@ -411,7 +597,6 @@ export function CategoriesSection() {
   return (
     <section className="py-16 sm:py-24">
       <div className="vv-wrap">
-        {/* Centered Header */}
         <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-12">
           <ScrollReveal>
             <span className="vv-tag">PROPERTY CATEGORIES</span>
@@ -425,12 +610,11 @@ export function CategoriesSection() {
           <ScrollReveal delay={0.1}>
             <p className="mt-3 text-[16px] sm:text-[17px] text-[#737373] max-w-xl">
               Explore residential plots, independent homes, villas, commercial
-              properties, and land investment parcels across Coimbatore.
+              properties, and farmland estates across Coimbatore.
             </p>
           </ScrollReveal>
         </div>
 
-        {/* Expanding Architectural Photo Accordion (Builders Pollachi .strips pattern) */}
         <ScrollReveal>
           <div className="flex flex-col lg:flex-row gap-3 lg:h-[480px]">
             {CATEGORIES.map((cat, idx) => {
@@ -453,7 +637,6 @@ export function CategoriesSection() {
                     "transition-[flex-grow] duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)]"
                   )}
                 >
-                  {/* Plain img fills the flex item reliably during smooth width transitions */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={cat.image}
@@ -470,12 +653,10 @@ export function CategoriesSection() {
                     )}
                   />
 
-                  {/* Index Pill */}
                   <span className="absolute top-4 left-4 z-10 inline-flex items-center justify-center h-8 px-3 rounded-full bg-[#090D12]/65 backdrop-blur-md border border-white/15 text-[11px] font-medium tracking-[0.12em] text-white">
                     {cat.index}
                   </span>
 
-                  {/* Caption — Crisp vertical label on collapsed strips, horizontal on active strip */}
                   <span
                     className={cn(
                       "absolute z-10 left-6 bottom-6 text-white font-medium whitespace-nowrap origin-bottom-left transition-all duration-500",
@@ -487,7 +668,6 @@ export function CategoriesSection() {
                     {cat.title}
                   </span>
 
-                  {/* Active Subtitle + Sky-Blue Arrow */}
                   <div
                     className={cn(
                       "hidden lg:flex absolute bottom-6 right-6 z-10 items-center gap-4 transition-all duration-300",
@@ -535,23 +715,23 @@ export function DiscoveryCTASection() {
               className="mt-5 text-[34px] sm:text-[48px] lg:text-[58px] font-medium leading-[1.06] tracking-[-0.025em] text-white"
             />
             <p className="mt-4 text-[16px] sm:text-[18px] text-white/80 max-w-xl">
-              Browse available residential plots, villas, houses, and investment
-              properties curated across Coimbatore.
+              Browse available residential plots, villas, houses, farmlands, and
+              commercial investments curated across Coimbatore.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <MagneticButton
-                href="/properties"
+                href="/projects/plots-and-villas"
                 variant="sky"
                 showArrowCircle={false}
               >
-                Explore Available Properties
+                Explore Plots &amp; Villas
               </MagneticButton>
               <MagneticButton
-                href="/contact"
+                href="/projects/farmlands"
                 variant="white-arrow"
                 showArrowCircle
               >
-                Schedule a Visit
+                Explore Farmlands
               </MagneticButton>
             </div>
           </div>

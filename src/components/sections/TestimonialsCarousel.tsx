@@ -1,13 +1,42 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import { DEMO_TESTIMONIALS } from "@/lib/data/demo-data";
+import {
+  VERIFIED_GMB_REVIEWS,
+  type GoogleReviewsPayload,
+} from "@/lib/data/google-reviews";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { TextReveal } from "@/components/animations/TextReveal";
 import type { SiteSettings } from "@/types/database";
 
-export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
+export function TestimonialsCarousel({
+  settings,
+  initialReviews,
+}: {
+  settings: SiteSettings;
+  initialReviews?: GoogleReviewsPayload;
+}) {
+  const [data, setData] = useState<GoogleReviewsPayload>(
+    initialReviews ?? VERIFIED_GMB_REVIEWS
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/google-reviews")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: GoogleReviewsPayload | null) => {
+        if (!cancelled && payload && payload.reviews?.length > 0) {
+          setData(payload);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "start",
     loop: true,
@@ -34,10 +63,11 @@ export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
                 ))}
               </span>
               <span className="font-medium text-[#111111]">
-                5.0 rating on Google Business Profile
+                {data.rating.toFixed(1)} out of 5 across {data.totalReviews} Google
+                reviews
               </span>
-              <span className="rounded-full bg-[#F4F7FA] border border-[#E2E8F0] px-2.5 py-0.5 text-[11px] font-medium text-[#737373]">
-                Sample Placeholder Cards
+              <span className="rounded-full bg-[#E0F2FE] px-3 py-0.5 text-[11px] font-medium text-[#0284C7]">
+                Google Verified
               </span>
             </div>
           </div>
@@ -65,54 +95,57 @@ export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#090D12] text-white px-5 py-3 text-sm font-medium hover:bg-[#0284C7] transition-colors"
             >
-              View Google Reviews ↗
+              Read All on Google ↗
             </a>
           </div>
         </div>
 
         <ScrollReveal delay={0.1}>
           <div className="overflow-hidden" ref={emblaRef}>
-          <div className="flex -ml-5">
-            {DEMO_TESTIMONIALS.map((item) => (
-              <div
-                key={item.id}
-                className="pl-5 flex-[0_0_88%] sm:flex-[0_0_50%] lg:flex-[0_0_33.333%]"
-              >
-                <div className="h-full flex flex-col justify-between rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] p-7">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5 text-[#F2B705]">
-                        {[0, 1, 2, 3, 4].map((i) => (
-                          <Star key={i} className="h-4 w-4 fill-current" />
-                        ))}
+            <div className="flex -ml-5">
+              {data.reviews.map((item) => {
+                const initial = item.authorName.trim().charAt(0).toUpperCase();
+                return (
+                  <div
+                    key={item.id}
+                    className="pl-5 flex-[0_0_88%] sm:flex-[0_0_50%] lg:flex-[0_0_33.333%]"
+                  >
+                    <div className="h-full flex flex-col justify-between rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] p-7">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-0.5 text-[#F2B705]">
+                            {Array.from({ length: item.rating }).map((_, i) => (
+                              <Star key={i} className="h-4 w-4 fill-current" />
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#0284C7]">
+                            Google
+                          </span>
+                        </div>
+
+                        <p className="mt-5 text-[15.5px] sm:text-[16px] leading-[1.65] text-[#111111]">
+                          &ldquo;{item.text}&rdquo;
+                        </p>
                       </div>
-                      <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#0284C7]">
-                        {item.tag}
-                      </span>
-                    </div>
 
-                    <p className="mt-5 text-[16px] sm:text-[17px] leading-[1.6] text-[#111111]">
-                      &ldquo;{item.quote}&rdquo;
-                    </p>
-                  </div>
-
-                  <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm">
-                      VV
-                    </span>
-                    <div>
-                      <p className="text-[14px] font-medium text-[#111111]">
-                        {item.name}
-                      </p>
-                      <p className="text-[12px] text-[#737373]">
-                        {item.location} · Placeholder Preview
-                      </p>
+                      <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex items-center gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm shrink-0">
+                          {initial}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[14px] font-medium text-[#111111] truncate">
+                            {item.authorName}
+                          </p>
+                          <p className="text-[12px] text-[#737373] truncate">
+                            {item.relativeTime}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
           </div>
         </ScrollReveal>
       </div>

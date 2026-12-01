@@ -1,25 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Menu, Phone, X } from "lucide-react";
+import { ChevronDown, Menu, Phone, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
 
-const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/properties", label: "Properties" },
-  { href: "/contact", label: "Contact" },
+const PROJECT_LINKS = [
+  {
+    href: "/projects/plots-and-villas",
+    label: "Plots & Villas",
+    desc: "Residential plots, villas, homes & commercial",
+  },
+  {
+    href: "/projects/farmlands",
+    label: "Farmlands",
+    desc: "Managed acreage & agricultural estates",
+  },
 ];
 
 export function Navbar({ settings }: { settings: SiteSettings }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -32,16 +40,34 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setProjectsOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setProjectsOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onClickOutside);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onClickOutside);
+    };
   }, []);
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
+
+  const projectsActive =
+    pathname.startsWith("/projects") || pathname.startsWith("/properties");
 
   return (
     <header className="fixed top-4 sm:top-6 left-0 right-0 z-50 px-3 sm:px-4 pointer-events-none">
@@ -82,7 +108,11 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
               aria-label="Primary Navigation"
               className="hidden lg:flex items-center gap-1"
             >
-              {NAV_LINKS.map((link) => {
+              {[
+                { href: "/", label: "Home" },
+                { href: "/about", label: "About" },
+                { href: "/services", label: "Our Services" },
+              ].map((link) => {
                 const active = isActive(link.href);
                 return (
                   <Link
@@ -106,6 +136,96 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                   </Link>
                 );
               })}
+
+              {/* Our Projects Dropdown */}
+              <div
+                ref={dropdownRef}
+                className="relative"
+                onMouseEnter={() => setProjectsOpen(true)}
+                onMouseLeave={() => setProjectsOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setProjectsOpen((prev) => !prev)}
+                  aria-expanded={projectsOpen}
+                  aria-haspopup="menu"
+                  className={cn(
+                    "group relative inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[15px] font-medium transition-colors duration-200 whitespace-nowrap",
+                    projectsActive
+                      ? "bg-[#E0F2FE] text-[#0284C7]"
+                      : "text-[#111111] hover:bg-[#F4F7FA]"
+                  )}
+                >
+                  <span>Our Projects</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      projectsOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {projectsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
+                      role="menu"
+                      className="absolute left-0 top-full pt-2.5 w-72 z-50"
+                    >
+                      <div className="rounded-[22px] bg-white border border-[#E2E8F0] p-2 shadow-[0_18px_50px_rgba(9,13,18,0.14)]">
+                        {PROJECT_LINKS.map((item) => {
+                          const itemActive = isActive(item.href);
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              role="menuitem"
+                              onClick={() => setProjectsOpen(false)}
+                              className={cn(
+                                "block rounded-2xl px-4 py-3 transition-colors",
+                                itemActive
+                                  ? "bg-[#E0F2FE] text-[#0284C7]"
+                                  : "hover:bg-[#F4F7FA] text-[#111111]"
+                              )}
+                            >
+                              <p className="text-[15px] font-medium">
+                                {item.label}
+                              </p>
+                              <p className="text-[12px] text-[#737373] mt-0.5">
+                                {item.desc}
+                              </p>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <Link
+                href="/contact"
+                aria-current={isActive("/contact") ? "page" : undefined}
+                className={cn(
+                  "group relative px-4 py-2 rounded-full text-[15px] font-medium transition-colors duration-200 whitespace-nowrap",
+                  isActive("/contact")
+                    ? "bg-[#E0F2FE] text-[#0284C7]"
+                    : "text-[#111111] hover:bg-[#F4F7FA]"
+                )}
+              >
+                <span>Contact</span>
+                <span
+                  className={cn(
+                    "absolute bottom-1.5 left-4 right-4 h-[2px] rounded-full bg-[#38BDF8] origin-left transition-transform duration-300",
+                    isActive("/contact")
+                      ? "scale-x-0"
+                      : "scale-x-0 group-hover:scale-x-100"
+                  )}
+                />
+              </Link>
             </nav>
 
             {/* Right Controls */}
@@ -152,8 +272,9 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
               >
                 <div className="pt-4 mt-3 border-t border-[#E2E8F0] flex flex-col gap-1.5">
                   {[
-                    ...NAV_LINKS,
-                    { href: "/reels", label: "Reels & Video Tours" },
+                    { href: "/", label: "Home" },
+                    { href: "/about", label: "About" },
+                    { href: "/services", label: "Our Services" },
                   ].map((link) => {
                     const active = isActive(link.href);
                     return (
@@ -172,6 +293,43 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                       </Link>
                     );
                   })}
+
+                  {/* Mobile Our Projects Group */}
+                  <div className="px-4 py-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#737373] mb-1.5">
+                      Our Projects
+                    </p>
+                    <div className="flex flex-col gap-1 pl-2 border-l-2 border-[#38BDF8]">
+                      {PROJECT_LINKS.map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMenuOpen(false)}
+                          className={cn(
+                            "px-3 py-2 rounded-xl text-[16px] font-medium transition-colors",
+                            isActive(item.href)
+                              ? "bg-[#E0F2FE] text-[#0284C7]"
+                              : "text-[#111111] hover:bg-[#F4F7FA]"
+                          )}
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Link
+                    href="/contact"
+                    onClick={() => setMenuOpen(false)}
+                    className={cn(
+                      "px-4 py-3 rounded-2xl text-[17px] font-medium transition-colors",
+                      isActive("/contact")
+                        ? "bg-[#E0F2FE] text-[#0284C7]"
+                        : "text-[#111111] hover:bg-[#F4F7FA]"
+                    )}
+                  >
+                    Contact
+                  </Link>
 
                   <div className="pt-3 mt-2 border-t border-[#E2E8F0] flex flex-col gap-3">
                     {settings.phone && (

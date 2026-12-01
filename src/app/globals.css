@@ -144,6 +144,47 @@ body {
   animation: vv-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
 
+@keyframes vv-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes vv-ring-subtle {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+  62% {
+    transform: rotate(-12deg);
+  }
+  68% {
+    transform: rotate(12deg);
+  }
+  74% {
+    transform: rotate(-9deg);
+  }
+  80% {
+    transform: rotate(9deg);
+  }
+  86% {
+    transform: rotate(-4deg);
+  }
+}
+
+.vv-call-float {
+  animation: vv-float 3.2s ease-in-out infinite;
+}
+
+.vv-call-ring {
+  animation: vv-ring-subtle 3.2s ease-in-out infinite;
+}
+
 /* Builders Pollachi-style Expanding Category Strips */
 .vv-strips {
   display: flex;
@@ -242,7 +283,9 @@ body {
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .vv-marquee-track,
-  .vv-pulse-ring {
+  .vv-pulse-ring,
+  .vv-call-float,
+  .vv-call-ring {
     animation: none !important;
   }
   *,

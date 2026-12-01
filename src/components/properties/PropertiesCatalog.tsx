@@ -14,6 +14,7 @@ import {
   BUDGET_RANGES,
   PROPERTY_TYPES,
   type Property,
+  type PropertyType,
 } from "@/types/database";
 import { PropertyCard } from "./PropertyCard";
 import { cn } from "@/lib/utils/format";
@@ -24,6 +25,7 @@ interface PropertiesCatalogProps {
   locations: string[];
   usingDemoData: boolean;
   pageSize: number;
+  allowedTypes?: PropertyType[];
 }
 
 export function PropertiesCatalog({
@@ -31,6 +33,7 @@ export function PropertiesCatalog({
   total,
   locations,
   pageSize,
+  allowedTypes,
 }: PropertiesCatalogProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -97,6 +100,8 @@ export function PropertiesCatalog({
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const typeOptions = allowedTypes && allowedTypes.length > 0 ? allowedTypes : PROPERTY_TYPES;
+
   const FilterControls = (
     <div className="space-y-5">
       {/* Location */}
@@ -137,7 +142,7 @@ export function PropertiesCatalog({
           className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
         >
           <option value="All">All Property Types</option>
-          {PROPERTY_TYPES.map((type) => (
+          {typeOptions.map((type) => (
             <option key={type} value={type}>
               {type}
             </option>

@@ -5,16 +5,19 @@ import {
   DiscoveryCTASection,
   FeaturedPropertiesSection,
   IntroSection,
+  ServicesSection,
   WhyChooseSection,
 } from "@/components/sections/HomeShowcaseSections";
 import { ReelsShowcase } from "@/components/reels/ReelsShowcase";
 import { TestimonialsCarousel } from "@/components/sections/TestimonialsCarousel";
 import { ContactSection } from "@/components/sections/ContactSection";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import {
   getPublishedProperties,
   getPublishedReels,
   getSiteSettings,
 } from "@/lib/data/queries";
+import { getGoogleReviews, VERIFIED_GMB_REVIEWS } from "@/lib/data/google-reviews";
 import {
   DEFAULT_SITE_SETTINGS,
   DEMO_PROPERTIES,
@@ -22,40 +25,40 @@ import {
 } from "@/lib/data/demo-data";
 
 async function HomeContent() {
-  const [settings, { properties, usingDemoData }, { reels }] = await Promise.all([
-    getSiteSettings(),
-    getPublishedProperties({ pageSize: 6, sort: "featured" }),
+  const settings = await getSiteSettings();
+  const [{ properties }, { reels }, googleReviews] = await Promise.all([
+    getPublishedProperties({ pageSize: 12, sort: "featured" }),
     getPublishedReels(),
+    getGoogleReviews(settings.google_place_id),
   ]);
 
   return (
     <>
       <HeroSection settings={settings} />
       <IntroSection />
-      <FeaturedPropertiesSection
-        properties={properties}
-        usingDemoData={usingDemoData}
-      />
+      <ServicesSection />
+      <FeaturedPropertiesSection properties={properties} />
       <WhyChooseSection />
       <CategoriesSection />
 
-      {/* Section 06 — Reels & Video Tours */}
-      <section id="reels-showcase" className="vv-wrap py-12 sm:py-16">
-        <div className="rounded-[28px] bg-[#090D12] px-6 sm:px-10 lg:px-14 py-12 sm:py-16 relative overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 left-1/3 h-72 w-72 rounded-full bg-[#38BDF8]/15 blur-[120px]" />
-          <div className="relative z-10">
-            <ReelsShowcase
-              reels={reels}
-              instagramUrl={settings.instagram_url}
-              instagramHandle={settings.instagram_handle}
-              mode="carousel"
-            />
-          </div>
-        </div>
+      {/* Section 06 — Reels & Video Tours (clean normal light canvas) */}
+      <section
+        id="reels-showcase"
+        className="py-16 sm:py-24 border-t border-[#E2E8F0]/70"
+      >
+        <ScrollReveal className="vv-wrap">
+          <ReelsShowcase
+            reels={reels}
+            instagramUrl={settings.instagram_url}
+            instagramHandle={settings.instagram_handle}
+            mode="carousel"
+            theme="light"
+          />
+        </ScrollReveal>
       </section>
 
       <DiscoveryCTASection />
-      <TestimonialsCarousel settings={settings} />
+      <TestimonialsCarousel settings={settings} initialReviews={googleReviews} />
       <ContactSection settings={settings} />
     </>
   );
@@ -68,19 +71,27 @@ export default function HomePage() {
         <>
           <HeroSection settings={DEFAULT_SITE_SETTINGS} />
           <IntroSection />
-          <FeaturedPropertiesSection
-            properties={DEMO_PROPERTIES.slice(0, 6)}
-            usingDemoData
-          />
+          <ServicesSection />
+          <FeaturedPropertiesSection properties={DEMO_PROPERTIES.slice(0, 3)} />
           <WhyChooseSection />
           <CategoriesSection />
-          <section id="reels-showcase" className="vv-wrap py-12 sm:py-16">
-            <div className="rounded-[28px] bg-[#090D12] px-6 sm:px-10 lg:px-14 py-12 sm:py-16">
-              <ReelsShowcase reels={DEMO_REELS} mode="carousel" />
+          <section
+            id="reels-showcase"
+            className="py-16 sm:py-24 border-t border-[#E2E8F0]/70"
+          >
+            <div className="vv-wrap">
+              <ReelsShowcase
+                reels={DEMO_REELS}
+                mode="carousel"
+                theme="light"
+              />
             </div>
           </section>
           <DiscoveryCTASection />
-          <TestimonialsCarousel settings={DEFAULT_SITE_SETTINGS} />
+          <TestimonialsCarousel
+            settings={DEFAULT_SITE_SETTINGS}
+            initialReviews={VERIFIED_GMB_REVIEWS}
+          />
           <ContactSection settings={DEFAULT_SITE_SETTINGS} />
         </>
       }

@@ -22,19 +22,14 @@ async function ReelsContent() {
     <div className="pt-28 sm:pt-36 pb-16">
       <section className="vv-wrap">
         <ScrollReveal immediate>
-          <div className="rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-12 sm:py-16 relative overflow-hidden">
-            <div className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full bg-[#38BDF8]/15 blur-[120px]" />
-
-            <div className="relative z-10">
-              <ReelsShowcase
-                reels={reels}
-                instagramUrl={settings.instagram_url}
-                instagramHandle={settings.instagram_handle}
-                mode="grid"
-                headingAs="h1"
-              />
-            </div>
-          </div>
+          <ReelsShowcase
+            reels={reels}
+            instagramUrl={settings.instagram_url}
+            instagramHandle={settings.instagram_handle}
+            mode="grid"
+            theme="light"
+            headingAs="h1"
+          />
         </ScrollReveal>
       </section>
     </div>
@@ -47,14 +42,13 @@ export default function ReelsPage() {
       fallback={
         <div className="pt-28 sm:pt-36 pb-16">
           <section className="vv-wrap">
-            <div className="rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-12 sm:py-16">
-              <ReelsShowcase
-                reels={DEMO_REELS}
-                instagramUrl={DEFAULT_SITE_SETTINGS.instagram_url}
-                mode="grid"
-                headingAs="h1"
-              />
-            </div>
+            <ReelsShowcase
+              reels={DEMO_REELS}
+              instagramUrl={DEFAULT_SITE_SETTINGS.instagram_url}
+              mode="grid"
+              theme="light"
+              headingAs="h1"
+            />
           </section>
         </div>
       }

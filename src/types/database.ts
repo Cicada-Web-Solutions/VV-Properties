@@ -4,6 +4,7 @@ export type PropertyType =
   | "Villa"
   | "Apartment"
   | "Commercial Property"
+  | "Farmland"
   | "Agricultural Land"
   | "Other";
 
@@ -109,6 +110,7 @@ export interface SiteSettings {
   office_address: string;
   business_hours: string;
   google_business_url: string;
+  google_place_id: string;
   google_maps_embed_url: string;
   instagram_url: string;
   instagram_handle: string;
@@ -123,6 +125,7 @@ export interface PropertyFilterParams {
   search?: string;
   location?: string;
   propertyType?: string;
+  propertyTypes?: PropertyType[];
   minPrice?: number;
   maxPrice?: number;
   budgetRange?: string;
@@ -139,6 +142,7 @@ export const PROPERTY_TYPES: PropertyType[] = [
   "Villa",
   "Apartment",
   "Commercial Property",
+  "Farmland",
   "Agricultural Land",
   "Other",
 ];

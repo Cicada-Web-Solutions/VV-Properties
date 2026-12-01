@@ -12,10 +12,45 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
     "Hello V.V Properties, I would like to know more about available properties in Coimbatore."
   );
 
+  const telHref = settings.phone
+    ? `tel:${settings.phone.replace(/\s+/g, "")}`
+    : null;
+
+  const callButtonClass =
+    "relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0284C7] border-2 border-[#38BDF8] shadow-[0_10px_28px_rgba(56,189,248,0.34)] transition-colors duration-300 hover:bg-[#38BDF8] hover:text-white";
+
   return (
     <>
-      {/* Desktop Bottom-Right WhatsApp FAB */}
-      <div className="hidden md:block fixed bottom-6 right-6 z-40">
+      {/* Desktop Bottom-Right Call + WhatsApp Floating Actions */}
+      <div className="hidden md:flex flex-col items-center gap-3.5 fixed bottom-6 right-6 z-40">
+        {/* White & Sky-Blue Floating & Subtly Ringing Call Icon */}
+        <div className="relative vv-call-float">
+          <span
+            aria-hidden="true"
+            className="vv-pulse-ring pointer-events-none absolute inset-0 rounded-full bg-[#38BDF8]/40"
+          />
+          {telHref ? (
+            <a
+              href={telHref}
+              aria-label="Call V.V Properties"
+              title={`Call ${settings.phone}`}
+              className={callButtonClass}
+            >
+              <Phone className="h-5 w-5 vv-call-ring" />
+            </a>
+          ) : (
+            <Link
+              href="/contact"
+              aria-label="Call V.V Properties"
+              title="Call V.V Properties"
+              className={callButtonClass}
+            >
+              <Phone className="h-5 w-5 vv-call-ring" />
+            </Link>
+          )}
+        </div>
+
+        {/* WhatsApp FAB */}
         {whatsappUrl ? (
           <a
             href={whatsappUrl}
@@ -23,7 +58,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
             rel="noopener noreferrer"
             aria-label="Chat on WhatsApp"
             title="Chat on WhatsApp"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] hover:scale-105 transition-transform"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] transition-transform duration-300 hover:scale-110"
           >
             <WhatsAppIcon className="h-7 w-7" />
           </a>
@@ -31,8 +66,8 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           <Link
             href="/contact"
             aria-label="WhatsApp Enquiry"
-            title="Configure WhatsApp number in Admin Settings"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] hover:scale-105 transition-transform"
+            title="Chat on WhatsApp"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] transition-transform duration-300 hover:scale-110"
           >
             <WhatsAppIcon className="h-7 w-7" />
           </Link>
@@ -42,20 +77,21 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
       {/* Mobile Frosted Bottom Action Bar */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 py-2.5 bg-white/85 backdrop-blur-md border-t border-[#E2E8F0]">
         <div className="grid grid-cols-2 gap-2.5">
-          {settings.phone ? (
+          {telHref ? (
             <a
-              href={`tel:${settings.phone.replace(/\s+/g, "")}`}
-              className="flex items-center justify-center gap-2 rounded-full bg-[#090D12] text-white py-3 text-sm font-medium"
+              href={telHref}
+              className="flex items-center justify-center gap-2 rounded-full bg-white text-[#0284C7] border border-[#38BDF8] py-3 text-sm font-medium"
             >
-              <Phone className="h-4 w-4 text-[#38BDF8]" />
+              <Phone className="h-4 w-4 vv-call-ring" />
               <span>Call us</span>
             </a>
           ) : (
             <Link
-              href="/properties"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#090D12] text-white py-3 text-sm font-medium"
+              href="/contact"
+              className="flex items-center justify-center gap-2 rounded-full bg-white text-[#0284C7] border border-[#38BDF8] py-3 text-sm font-medium"
             >
-              <span>Properties</span>
+              <Phone className="h-4 w-4 vv-call-ring" />
+              <span>Call us</span>
             </Link>
           )}
 

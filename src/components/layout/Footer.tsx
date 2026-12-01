@@ -149,8 +149,8 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                 </Link>
               </li>
               <li>
-                <Link href="/properties" className="hover:text-[#38BDF8] transition-colors">
-                  Properties
+                <Link href="/services" className="hover:text-[#38BDF8] transition-colors">
+                  Our Services
                 </Link>
               </li>
               <li>
@@ -166,23 +166,31 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             </ul>
           </div>
 
-          {/* Property Categories */}
+          {/* Projects & Categories */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
-              Properties
+              Our Projects
             </p>
             <ul className="space-y-3 text-[15px] text-white/80">
               <li>
                 <Link
-                  href="/properties?type=Residential+Plot"
+                  href="/projects/plots-and-villas"
                   className="hover:text-[#38BDF8] transition-colors"
                 >
-                  Residential Plots
+                  Plots &amp; Villas
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/properties?type=House"
+                  href="/projects/farmlands"
+                  className="hover:text-[#38BDF8] transition-colors"
+                >
+                  Farmlands
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/projects/plots-and-villas?type=House"
                   className="hover:text-[#38BDF8] transition-colors"
                 >
                   Residential Houses
@@ -190,15 +198,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               </li>
               <li>
                 <Link
-                  href="/properties?type=Villa"
-                  className="hover:text-[#38BDF8] transition-colors"
-                >
-                  Villas
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/properties?type=Commercial+Property"
+                  href="/projects/plots-and-villas?type=Commercial+Property"
                   className="hover:text-[#38BDF8] transition-colors"
                 >
                   Commercial Properties
@@ -206,10 +206,10 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               </li>
               <li>
                 <Link
-                  href="/properties?type=Agricultural+Land"
+                  href="/services/approval-services"
                   className="hover:text-[#38BDF8] transition-colors"
                 >
-                  Land Investments
+                  DTCP &amp; LPA Approvals
                 </Link>
               </li>
             </ul>

@@ -14,6 +14,10 @@ import { cn } from "@/lib/utils/format";
 const FALLBACK_HERO_IMAGES = [
   "/images/hero-villa.jpg",
   "/images/villa-duplex.jpg",
+  "/images/intro-courtyard.jpg",
+  "/images/independent-house.jpg",
+  "/images/plot-layout.jpg",
+  "/images/commercial-hub.jpg",
   "/images/cta-twilight.jpg",
 ];
 
@@ -22,7 +26,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
 
   const slides =
     settings.hero_images && settings.hero_images.length > 0
-      ? settings.hero_images.slice(0, 3)
+      ? settings.hero_images.slice(0, 7)
       : FALLBACK_HERO_IMAGES;
 
   const [activeSlide, setActiveSlide] = useState(0);
@@ -170,7 +174,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               className="group inline-flex items-center gap-3"
             >
               <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-lg tracking-tight">
-                5.0
+                4.9
               </span>
               <div>
                 <div className="flex items-center gap-0.5 text-[#F2B705]">
@@ -179,7 +183,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                   ))}
                 </div>
                 <p className="text-[13px] font-medium text-[#111111] group-hover:text-[#0284C7] transition-colors">
-                  9 Google reviews · Verified Profile ↗
+                  12 Google reviews · Verified Profile ↗
                 </p>
               </div>
             </a>

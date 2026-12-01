@@ -82,7 +82,7 @@ function ContactView({ settings }: { settings: SiteSettings }) {
                 </div>
                 <div className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-medium">
                   <Star className="h-4 w-4 text-[#F2B705] fill-current" />
-                  <span>5.0 (9)</span>
+                  <span>4.9 (12)</span>
                 </div>
               </div>
 

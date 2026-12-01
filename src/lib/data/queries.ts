@@ -70,6 +70,12 @@ function filterAndSortProperties(
     result = result.filter((p) => p.property_type === filters.propertyType);
   }
 
+  if (filters.propertyTypes && filters.propertyTypes.length > 0) {
+    result = result.filter((p) =>
+      filters.propertyTypes!.includes(p.property_type)
+    );
+  }
+
   if (filters.availability && filters.availability !== "All") {
     result = result.filter(
       (p) => p.availability_status === filters.availability

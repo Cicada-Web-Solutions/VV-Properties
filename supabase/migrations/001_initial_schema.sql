@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS public.properties (
       'Villa',
       'Apartment',
       'Commercial Property',
+      'Farmland',
       'Agricultural Land',
       'Other'
     )
@@ -219,6 +220,10 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   hero_images TEXT[] NOT NULL DEFAULT ARRAY[
     '/images/hero-villa.jpg',
     '/images/villa-duplex.jpg',
+    '/images/intro-courtyard.jpg',
+    '/images/independent-house.jpg',
+    '/images/plot-layout.jpg',
+    '/images/commercial-hub.jpg',
     '/images/cta-twilight.jpg'
   ],
   phone TEXT NOT NULL DEFAULT '',
@@ -227,6 +232,7 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   office_address TEXT NOT NULL DEFAULT 'Gandhinagar, Saibaba Colony, Coimbatore, Tamil Nadu 641043',
   business_hours TEXT NOT NULL DEFAULT '9:00 AM - 9:00 PM Daily',
   google_business_url TEXT NOT NULL DEFAULT 'https://share.google/fDOmLb0wC5DmyDlMF',
+  google_place_id TEXT NOT NULL DEFAULT '',
   google_maps_embed_url TEXT NOT NULL DEFAULT 'https://www.google.com/maps?q=11.0337893,76.9532122&z=16&output=embed',
   instagram_url TEXT NOT NULL DEFAULT '',
   instagram_handle TEXT NOT NULL DEFAULT '',

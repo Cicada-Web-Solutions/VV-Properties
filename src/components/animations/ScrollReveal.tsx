@@ -22,7 +22,7 @@ export function ScrollReveal({
   className,
   id,
   delay = 0,
-  y = 26,
+  y = 22,
   immediate = false,
   staggerSelector,
 }: ScrollRevealProps) {
@@ -42,6 +42,9 @@ export function ScrollReveal({
       : [el];
     if (targets.length === 0) return;
 
+    const rect = el.getBoundingClientRect();
+    const alreadyVisible = rect.top < window.innerHeight * 0.96;
+
     const ctx = gsap.context(() => {
       gsap.fromTo(
         targets,
@@ -49,16 +52,16 @@ export function ScrollReveal({
         {
           y: 0,
           opacity: 1,
-          duration: 0.8,
-          stagger: staggerSelector ? 0.1 : 0,
+          duration: 0.72,
+          stagger: staggerSelector ? 0.09 : 0,
           delay,
           ease: "power3.out",
-          ...(immediate
+          ...(immediate || alreadyVisible
             ? {}
             : {
                 scrollTrigger: {
                   trigger: el,
-                  start: "top 88%",
+                  start: "top 95%",
                   once: true,
                 },
               }),

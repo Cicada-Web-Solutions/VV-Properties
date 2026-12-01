@@ -164,6 +164,16 @@ export function AdminDashboardClient({
     }
   };
 
+  const HERO_DEFAULTS = [
+    "/images/hero-villa.jpg",
+    "/images/villa-duplex.jpg",
+    "/images/intro-courtyard.jpg",
+    "/images/independent-house.jpg",
+    "/images/plot-layout.jpg",
+    "/images/commercial-hub.jpg",
+    "/images/cta-twilight.jpg",
+  ];
+
   const handleHeroImageUpload = async (index: number, file: File) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -172,11 +182,7 @@ export function AdminDashboardClient({
     const data = await res.json();
     if (res.ok && data.url) {
       setSettings((prev) => {
-        const next = [
-          prev.hero_images?.[0] ?? "/images/hero-villa.jpg",
-          prev.hero_images?.[1] ?? "/images/villa-duplex.jpg",
-          prev.hero_images?.[2] ?? "/images/cta-twilight.jpg",
-        ];
+        const next = HERO_DEFAULTS.map((d, i) => prev.hero_images?.[i] ?? d);
         next[index] = data.url;
         return { ...prev, hero_images: next };
       });
@@ -185,11 +191,7 @@ export function AdminDashboardClient({
 
   const updateHeroImageUrl = (index: number, url: string) => {
     setSettings((prev) => {
-      const next = [
-        prev.hero_images?.[0] ?? "/images/hero-villa.jpg",
-        prev.hero_images?.[1] ?? "/images/villa-duplex.jpg",
-        prev.hero_images?.[2] ?? "/images/cta-twilight.jpg",
-      ];
+      const next = HERO_DEFAULTS.map((d, i) => prev.hero_images?.[i] ?? d);
       next[index] = url;
       return { ...prev, hero_images: next };
     });
@@ -723,6 +725,22 @@ export function AdminDashboardClient({
               </div>
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Google Place ID (Live Reviews)
+                </label>
+                <input
+                  value={settings.google_place_id}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      google_place_id: e.target.value,
+                    })
+                  }
+                  placeholder="ChIJ..."
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
                   Google Maps Embed URL
                 </label>
                 <input
@@ -813,19 +831,19 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            {/* Hero Carousel 3 Images */}
+            {/* Hero Carousel 7 Images */}
             <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
-                  Homepage Hero Carousel (3 Images)
+                  Homepage Hero Carousel (7 Images)
                 </p>
                 <p className="text-xs text-[#737373]">
-                  Upload or paste URLs for the 3 architectural photos shown in
+                  Upload or paste URLs for the 7 architectural photos shown in
                   the homepage hero carousel.
                 </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[0, 1, 2].map((idx) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
                   const val = settings.hero_images?.[idx] ?? "";
                   return (
                     <div key={idx} className="space-y-2">
