@@ -216,6 +216,11 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   business_name TEXT NOT NULL DEFAULT 'V.V Properties',
   logo_url TEXT NOT NULL DEFAULT '/assets/logo.png',
+  hero_images TEXT[] NOT NULL DEFAULT ARRAY[
+    '/images/hero-villa.jpg',
+    '/images/villa-duplex.jpg',
+    '/images/cta-twilight.jpg'
+  ],
   phone TEXT NOT NULL DEFAULT '',
   whatsapp_number TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
@@ -227,6 +232,8 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   instagram_handle TEXT NOT NULL DEFAULT '',
   facebook_url TEXT NOT NULL DEFAULT '',
   youtube_url TEXT NOT NULL DEFAULT '',
+  linkedin_url TEXT NOT NULL DEFAULT '',
+  x_url TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

@@ -72,29 +72,32 @@ export function TextReveal({
 
   return (
     <Tag ref={containerRef as React.RefObject<never>} className={cn(className)}>
-      {lines.map((line, lineIdx) => (
-        <span key={lineIdx} className="block">
-          {line.split(" ").map((word, idx) => {
-            const clean = word.replace(/[.,!?]/g, "").toLowerCase();
-            const isHighlighted = normalizedHighlights.includes(clean);
-            return (
-              <span
-                key={`${lineIdx}-${idx}`}
-                className="inline-block overflow-hidden align-bottom pb-[0.06em] mr-[0.26em] last:mr-0"
-              >
-                <span
-                  className={cn(
-                    "vv-word-inner inline-block will-change-transform",
-                    isHighlighted && "text-[#0284C7]"
-                  )}
-                >
-                  {word}
+      {lines.map((line, lineIdx) => {
+        const words = line.split(" ");
+        return (
+          <span key={lineIdx} className="block">
+            {words.map((word, idx) => {
+              const clean = word.replace(/[.,!?]/g, "").toLowerCase();
+              const isHighlighted = normalizedHighlights.includes(clean);
+              return (
+                <span key={`${lineIdx}-${idx}`}>
+                  <span className="inline-block overflow-hidden align-bottom pb-[0.06em]">
+                    <span
+                      className={cn(
+                        "vv-word-inner inline-block will-change-transform",
+                        isHighlighted && "text-[#0284C7]"
+                      )}
+                    >
+                      {word}
+                    </span>
+                  </span>
+                  {idx < words.length - 1 ? " " : ""}
                 </span>
-              </span>
-            );
-          })}
-        </span>
-      ))}
+              );
+            })}
+          </span>
+        );
+      })}
     </Tag>
   );
 }

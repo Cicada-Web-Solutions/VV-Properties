@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
@@ -9,9 +9,37 @@ import { TextReveal } from "@/components/animations/TextReveal";
 import { ImageReveal } from "@/components/animations/ImageReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import type { SiteSettings } from "@/types/database";
+import { cn } from "@/lib/utils/format";
+
+const FALLBACK_HERO_IMAGES = [
+  "/images/hero-villa.jpg",
+  "/images/villa-duplex.jpg",
+  "/images/cta-twilight.jpg",
+];
 
 export function HeroSection({ settings }: { settings: SiteSettings }) {
   const copyRef = useRef<HTMLDivElement>(null);
+
+  const slides =
+    settings.hero_images && settings.hero_images.length > 0
+      ? settings.hero_images.slice(0, 3)
+      : FALLBACK_HERO_IMAGES;
+
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced) return;
+
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % slides.length);
+    }, 4800);
+
+    return () => clearInterval(timer);
+  }, [slides.length]);
 
   useEffect(() => {
     const el = copyRef.current;
@@ -43,23 +71,29 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
   return (
     <section className="vv-wrap pt-4 sm:pt-5 pb-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:min-h-[min(92vh,800px)]">
-        {/* Left: Full-bleed architectural photography */}
+        {/* Left: Original full-bleed architectural frame with subtle 3-image crossfade */}
         <ImageReveal
           immediate
           parallax
-          className="relative min-h-[380px] sm:min-h-[480px] lg:min-h-full bg-[#090D12]"
+          className="relative h-[380px] sm:h-[480px] lg:h-auto lg:min-h-full bg-[#090D12]"
         >
-          <Image
-            src="/images/hero-villa.jpg"
-            alt="Contemporary architectural residence in Coimbatore by V.V Properties"
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover object-center"
-          />
+          {slides.map((src, idx) => (
+            <Image
+              key={`${src}-${idx}`}
+              src={src}
+              alt="Contemporary architectural residence in Coimbatore by V.V Properties"
+              fill
+              priority={idx === 0}
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className={cn(
+                "object-cover object-center transition-opacity duration-1000 ease-in-out",
+                idx === activeSlide ? "opacity-100" : "opacity-0"
+              )}
+            />
+          ))}
           <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/55 via-transparent to-[#090D12]/15" />
 
-          {/* Bottom-left subtle location pill on image */}
+          {/* Original bottom-left location pill + down scroll icon */}
           <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#090D12]/70 backdrop-blur-md border border-white/15 px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] text-white">
               <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
@@ -76,7 +110,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
           </div>
         </ImageReveal>
 
-        {/* Right: Editorial Copy Panel matching Builders Pollachi proportion */}
+        {/* Right: Editorial Copy Panel */}
         <div
           ref={copyRef}
           className="relative flex flex-col justify-between rounded-[28px] bg-[#F4F7FA] px-6 sm:px-10 lg:px-12 pt-10 sm:pt-12 lg:pt-32 pb-8 sm:pb-10"
@@ -124,7 +158,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
             </div>
           </div>
 
-          {/* Bottom Anchor Strip: Verified Google Rating + Video Tour Pill */}
+          {/* Bottom Anchor Strip */}
           <div
             data-hero-stagger
             className="mt-10 pt-6 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-4"

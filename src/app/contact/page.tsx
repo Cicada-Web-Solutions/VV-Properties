@@ -5,12 +5,18 @@ import {
   ExternalLink,
   Mail,
   MapPin,
-  MessageCircle,
   Phone,
   Star,
 } from "lucide-react";
-import { InstagramIcon } from "@/components/ui/BrandIcons";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  WhatsAppIcon,
+  XIcon,
+} from "@/components/ui/BrandIcons";
 import { TextReveal } from "@/components/animations/TextReveal";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { getSiteSettings } from "@/lib/data/queries";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
@@ -39,9 +45,9 @@ function ContactView({ settings }: { settings: SiteSettings }) {
     <div className="pt-28 sm:pt-36 pb-16">
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
-          <div>
+          <ScrollReveal immediate>
             <span className="vv-tag">CONTACT US</span>
-          </div>
+          </ScrollReveal>
           <div>
             <TextReveal
               as="h1"
@@ -50,10 +56,12 @@ function ContactView({ settings }: { settings: SiteSettings }) {
               highlightWords={["Property"]}
               className="text-[38px] sm:text-[54px] lg:text-[64px] font-medium leading-[1.06] tracking-[-0.03em] text-[#111111]"
             />
-            <p className="mt-5 text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
-              Visit our office in Saibaba Colony, Coimbatore, send an enquiry
-              below, or connect via Google Business Profile and WhatsApp.
-            </p>
+            <ScrollReveal immediate delay={0.18}>
+              <p className="mt-5 text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
+                Visit our office in Saibaba Colony, Coimbatore, send an enquiry
+                below, or connect via Google Business Profile and WhatsApp.
+              </p>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -61,7 +69,7 @@ function ContactView({ settings }: { settings: SiteSettings }) {
       <section className="vv-wrap mt-12">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-8 items-start">
           {/* Left Details & Map */}
-          <div className="space-y-5">
+          <ScrollReveal className="space-y-5">
             <div className="rounded-[28px] bg-[#090D12] text-white p-7 sm:p-8 space-y-5">
               <div className="flex items-center justify-between gap-4 pb-5 border-b border-white/15">
                 <div>
@@ -132,30 +140,70 @@ function ContactView({ settings }: { settings: SiteSettings }) {
                   <span>Google Business Profile</span>
                   <ExternalLink className="h-4 w-4" />
                 </a>
+              </div>
 
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#1FA855] text-white px-5 py-2.5 text-sm font-medium hover:opacity-95 transition-opacity"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>WhatsApp</span>
-                  </a>
-                )}
-
-                {settings.instagram_url && (
-                  <a
-                    href={settings.instagram_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/20 text-white px-5 py-2.5 text-sm font-medium hover:border-[#38BDF8]"
-                  >
-                    <InstagramIcon className="h-4 w-4" />
-                    <span>Instagram</span>
-                  </a>
-                )}
+              {/* Social Links: Instagram, WhatsApp, Facebook, LinkedIn, X */}
+              <div className="pt-3 border-t border-white/15">
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/55 mb-3">
+                  Social Channels
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {[
+                    {
+                      label: "Instagram",
+                      href: settings.instagram_url || "#contact-form",
+                      icon: InstagramIcon,
+                      configured: Boolean(settings.instagram_url),
+                    },
+                    {
+                      label: "WhatsApp",
+                      href: whatsappUrl || "#contact-form",
+                      icon: WhatsAppIcon,
+                      configured: Boolean(whatsappUrl),
+                    },
+                    {
+                      label: "Facebook",
+                      href: settings.facebook_url || "#contact-form",
+                      icon: FacebookIcon,
+                      configured: Boolean(settings.facebook_url),
+                    },
+                    {
+                      label: "LinkedIn",
+                      href: settings.linkedin_url || "#contact-form",
+                      icon: LinkedInIcon,
+                      configured: Boolean(settings.linkedin_url),
+                    },
+                    {
+                      label: "X",
+                      href: settings.x_url || "#contact-form",
+                      icon: XIcon,
+                      configured: Boolean(settings.x_url),
+                      isText: false,
+                    },
+                    {
+                      label: "Google Business Profile",
+                      href: settings.google_business_url,
+                      icon: null,
+                      configured: Boolean(settings.google_business_url),
+                      isText: true,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <a
+                        key={item.label}
+                        href={item.href}
+                        target={item.configured ? "_blank" : undefined}
+                        rel={item.configured ? "noopener noreferrer" : undefined}
+                        aria-label={item.label}
+                        title={item.label}
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
+                      >
+                        {item.isText ? "G" : Icon ? <Icon className="h-4 w-4" /> : null}
+                      </a>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -182,21 +230,27 @@ function ContactView({ settings }: { settings: SiteSettings }) {
                 referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Right Form */}
-          <div className="rounded-[28px] bg-white border border-[#E2E8F0] p-6 sm:p-8 lg:p-10 shadow-[0_12px_40px_rgba(9,13,18,0.04)]">
+          <ScrollReveal
+            delay={0.12}
+            id="contact-form-wrap"
+            className="rounded-[28px] bg-white border border-[#E2E8F0] p-6 sm:p-8 lg:p-10 shadow-[0_12px_40px_rgba(9,13,18,0.04)]"
+          >
             <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#111111]">
               Send an Enquiry
             </h2>
             <p className="mt-2 mb-6 text-[15px] text-[#737373]">
               Fill out the form below and our team will respond promptly.
             </p>
-            <EnquiryForm
-              whatsappNumber={settings.whatsapp_number}
-              sourcePage="/contact"
-            />
-          </div>
+            <div id="contact-form">
+              <EnquiryForm
+                whatsappNumber={settings.whatsapp_number}
+                sourcePage="/contact"
+              />
+            </div>
+          </ScrollReveal>
         </div>
       </section>
     </div>

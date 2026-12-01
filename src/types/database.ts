@@ -102,6 +102,7 @@ export interface SiteSettings {
   id: number;
   business_name: string;
   logo_url: string;
+  hero_images: string[];
   phone: string;
   whatsapp_number: string;
   email: string;
@@ -113,6 +114,8 @@ export interface SiteSettings {
   instagram_handle: string;
   facebook_url: string;
   youtube_url: string;
+  linkedin_url: string;
+  x_url: string;
   updated_at?: string;
 }
 

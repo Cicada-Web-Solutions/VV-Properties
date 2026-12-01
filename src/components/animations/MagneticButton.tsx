@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils/format";
@@ -28,25 +27,6 @@ export function MagneticButton({
   disabled = false,
   external = false,
 }: MagneticButtonProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (typeof window === "undefined") return;
-    const canHover =
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!canHover || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const relX = (e.clientX - (rect.left + rect.width / 2)) * 0.16;
-    const relY = (e.clientY - (rect.top + rect.height / 2)) * 0.16;
-    setOffset({ x: relX, y: relY });
-  };
-
-  const handleMouseLeave = () => {
-    setOffset({ x: 0, y: 0 });
-  };
-
   const baseStyles =
     "group relative inline-flex items-center justify-center gap-3 rounded-full text-[15px] font-medium whitespace-nowrap transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:opacity-50 disabled:pointer-events-none";
 
@@ -66,9 +46,7 @@ export function MagneticButton({
         <span
           className={cn(
             "inline-flex h-10 w-10 items-center justify-center rounded-full transition-transform duration-300 group-hover:rotate-45",
-            variant === "dark"
-              ? "bg-[#38BDF8] text-[#090D12]"
-              : "bg-[#38BDF8] text-[#090D12] group-hover:bg-[#0284C7] group-hover:text-white"
+            "bg-[#38BDF8] text-[#090D12] group-hover:bg-[#0284C7] group-hover:text-white"
           )}
         >
           <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
@@ -77,42 +55,34 @@ export function MagneticButton({
     </span>
   );
 
-  return (
-    <div
-      ref={ref}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-        transition: offset.x === 0 ? "transform 0.35s cubic-bezier(0.22,1,0.36,1)" : "none",
-      }}
-      className="inline-block"
-    >
-      {href ? (
-        external ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(baseStyles, variantStyles, className)}
-          >
-            {inner}
-          </a>
-        ) : (
-          <Link href={href} className={cn(baseStyles, variantStyles, className)}>
-            {inner}
-          </Link>
-        )
-      ) : (
-        <button
-          type={type}
-          onClick={onClick}
-          disabled={disabled}
+  if (href) {
+    if (external) {
+      return (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
           className={cn(baseStyles, variantStyles, className)}
         >
           {inner}
-        </button>
-      )}
-    </div>
+        </a>
+      );
+    }
+    return (
+      <Link href={href} className={cn(baseStyles, variantStyles, className)}>
+        {inner}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(baseStyles, variantStyles, className)}
+    >
+      {inner}
+    </button>
   );
 }

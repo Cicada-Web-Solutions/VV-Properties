@@ -9,6 +9,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 1,
   business_name: "V.V Properties",
   logo_url: "/assets/logo.png",
+  hero_images: [
+    "/images/hero-villa.jpg",
+    "/images/villa-duplex.jpg",
+    "/images/cta-twilight.jpg",
+  ],
   phone: "",
   whatsapp_number: "",
   email: "",
@@ -22,6 +27,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   instagram_handle: "@v.v_properties",
   facebook_url: "",
   youtube_url: "",
+  linkedin_url: "",
+  x_url: "",
 };
 
 /**
@@ -284,7 +291,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 2.5,
     area_unit: "Acres",
     plot_dimensions: "Direct Tar Road Frontage",
-    availability_status: "Booked",
+    availability_status: "Available",
     is_featured: false,
     is_published: true,
     amenities: [

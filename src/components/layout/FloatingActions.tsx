@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
+import { WhatsAppIcon } from "@/components/ui/BrandIcons";
 import type { SiteSettings } from "@/types/database";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
 
@@ -13,7 +14,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
 
   return (
     <>
-      {/* Desktop Floating Action Button */}
+      {/* Desktop Bottom-Right WhatsApp FAB */}
       <div className="hidden md:block fixed bottom-6 right-6 z-40">
         {whatsappUrl ? (
           <a
@@ -21,17 +22,19 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Chat on WhatsApp"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.35)] hover:scale-105 transition-transform"
+            title="Chat on WhatsApp"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] hover:scale-105 transition-transform"
           >
-            <MessageCircle className="h-6 w-6" />
+            <WhatsAppIcon className="h-7 w-7" />
           </a>
         ) : (
           <Link
             href="/contact"
-            aria-label="Enquire with V.V Properties"
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0284C7] text-white shadow-[0_10px_28px_rgba(2,132,199,0.35)] hover:bg-[#38BDF8] hover:text-[#090D12] hover:scale-105 transition-all"
+            aria-label="WhatsApp Enquiry"
+            title="Configure WhatsApp number in Admin Settings"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-[0_10px_28px_rgba(31,168,85,0.38)] hover:scale-105 transition-transform"
           >
-            <MessageCircle className="h-6 w-6" />
+            <WhatsAppIcon className="h-7 w-7" />
           </Link>
         )}
       </div>
@@ -63,16 +66,16 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 rounded-full bg-[#1FA855] text-white py-3 text-sm font-medium"
             >
-              <MessageCircle className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4" />
               <span>WhatsApp</span>
             </a>
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] py-3 text-sm font-medium"
+              className="flex items-center justify-center gap-2 rounded-full bg-[#1FA855] text-white py-3 text-sm font-medium"
             >
-              <MessageCircle className="h-4 w-4" />
-              <span>Enquire Now</span>
+              <WhatsAppIcon className="h-4 w-4" />
+              <span>WhatsApp</span>
             </Link>
           )}
         </div>

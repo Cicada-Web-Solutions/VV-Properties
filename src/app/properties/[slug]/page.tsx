@@ -15,6 +15,8 @@ import {
 import { PropertyGallery } from "@/components/properties/PropertyGallery";
 import { PropertyCard } from "@/components/properties/PropertyCard";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
+import { TextReveal } from "@/components/animations/TextReveal";
 import {
   getPropertyBySlug,
   getSimilarProperties,
@@ -23,7 +25,6 @@ import {
 import { DEMO_PROPERTIES } from "@/lib/data/demo-data";
 import {
   buildWhatsAppUrl,
-  cn,
   formatArea,
   formatPropertyPrice,
 } from "@/lib/utils/format";
@@ -94,17 +95,6 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
     `Hello V.V Properties, I am interested in "${property.title}" (${property.location}). Please share details and site visit options.`
   );
 
-  const mapEmbedUrl =
-    property.latitude && property.longitude
-      ? `https://www.google.com/maps?q=${property.latitude},${property.longitude}&z=15&output=embed`
-      : null;
-
-  const statusTone = {
-    Available: "bg-[#E0F2FE] text-[#0284C7] border-[#38BDF8]/40",
-    Booked: "bg-amber-50 text-amber-800 border-amber-200",
-    Sold: "bg-[#111111] text-white border-[#111111]",
-  }[property.availability_status];
-
   return (
     <div className="pt-28 sm:pt-36 pb-16">
       <div className="vv-wrap">
@@ -117,25 +107,11 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Properties</span>
           </Link>
-
-          {property.is_demo && (
-            <span className="rounded-full bg-[#E0F2FE] px-4 py-1.5 text-xs font-medium text-[#0284C7]">
-              Illustrative Sample Listing · Replace via Admin Dashboard
-            </span>
-          )}
         </div>
 
         {/* Title & Key Header */}
         <div className="mb-8">
           <div className="flex flex-wrap items-center gap-2.5 mb-3">
-            <span
-              className={cn(
-                "px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em] border",
-                statusTone
-              )}
-            >
-              {property.availability_status}
-            </span>
             <span className="px-3.5 py-1 rounded-full text-xs font-medium bg-[#F4F7FA] border border-[#E2E8F0] text-[#111111]">
               {property.property_type}
             </span>
@@ -148,36 +124,43 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
-              <h1 className="text-[32px] sm:text-[46px] lg:text-[54px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]">
-                {property.title}
-              </h1>
-              <p className="mt-3 inline-flex items-center gap-2 text-[16px] text-[#737373]">
-                <MapPin className="h-4 w-4 text-[#0284C7]" />
-                <span>
-                  {property.location}
-                  {property.micro_location ? ` · ${property.micro_location}` : ""}
-                </span>
-              </p>
+              <TextReveal
+                as="h1"
+                immediate
+                text={property.title}
+                className="text-[32px] sm:text-[46px] lg:text-[54px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
+              />
+              <ScrollReveal immediate delay={0.14}>
+                <p className="mt-3 inline-flex items-center gap-2 text-[16px] text-[#737373]">
+                  <MapPin className="h-4 w-4 text-[#0284C7]" />
+                  <span>
+                    {property.location}
+                    {property.micro_location
+                      ? ` · ${property.micro_location}`
+                      : ""}
+                  </span>
+                </p>
+              </ScrollReveal>
             </div>
 
-            <div className="lg:text-right">
+            <ScrollReveal immediate delay={0.18} className="lg:text-right">
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#737373]">
                 {property.price_on_request ? "Pricing" : "Guide Price"}
               </p>
               <p className="mt-0.5 text-[28px] sm:text-[36px] font-semibold tracking-[-0.02em] text-[#090D12]">
                 {priceDisplay}
               </p>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
 
         {/* Main 2-Column Content + Sticky Enquiry Sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-10 items-start">
-          <div className="space-y-10">
+          <ScrollReveal immediate delay={0.12} className="space-y-10">
             <PropertyGallery images={galleryImages} title={property.title} />
 
             {/* Key Specifications Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
                   Type
@@ -202,14 +185,6 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
                 <p className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-[#111111]">
                   <Compass className="h-3.5 w-3.5 text-[#0284C7]" />
                   <span>{property.plot_dimensions || "Contact Team"}</span>
-                </p>
-              </div>
-              <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
-                  Status
-                </p>
-                <p className="mt-1 text-[15px] font-medium text-[#111111]">
-                  {property.availability_status}
                 </p>
               </div>
             </div>
@@ -282,39 +257,28 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
               )}
             </div>
 
-            {/* Map Location — ONLY if coordinates or map_url supplied */}
-            {(mapEmbedUrl || property.map_url) && (
-              <div className="rounded-[28px] overflow-hidden border border-[#E2E8F0] bg-[#F4F7FA]">
-                <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-4">
-                  <h3 className="text-base font-medium text-[#111111]">
-                    Property Location Map
-                  </h3>
-                  {property.map_url && (
-                    <a
-                      href={property.map_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-medium text-[#0284C7] hover:underline"
-                    >
-                      Open in Google Maps ↗
-                    </a>
-                  )}
-                </div>
-                {mapEmbedUrl && (
-                  <iframe
-                    title={`${property.title} Map`}
-                    src={mapEmbedUrl}
-                    className="w-full h-[320px] border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                )}
+            {/* Precise Location Summary (without disclosing map pins) */}
+            <div className="rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] p-6 flex items-start gap-3.5">
+              <MapPin className="h-5 w-5 text-[#0284C7] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-base font-semibold text-[#111111]">
+                  Area &amp; Neighbourhood
+                </h3>
+                <p className="mt-1 text-[15px] text-[#737373]">
+                  {property.location}
+                  {property.micro_location
+                    ? ` · ${property.micro_location}`
+                    : ""}
+                  . Request a guided site visit via the enquiry form to inspect
+                  the exact plot and surroundings with our team.
+                </p>
               </div>
-            )}
-          </div>
+            </div>
+          </ScrollReveal>
 
           {/* Sticky Right Enquiry Card */}
           <aside className="lg:sticky lg:top-28 space-y-5">
+            <ScrollReveal immediate delay={0.2}>
             <div className="rounded-[28px] bg-[#090D12] text-white p-6 sm:p-8 shadow-[0_20px_60px_rgba(9,13,18,0.16)]">
               <span className="text-xs font-medium uppercase tracking-[0.14em] text-[#38BDF8]">
                 Enquire Now
@@ -348,6 +312,7 @@ async function PropertyDetailContent({ slug }: { slug: string }) {
                 </a>
               )}
             </div>
+            </ScrollReveal>
           </aside>
         </div>
 

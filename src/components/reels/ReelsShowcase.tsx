@@ -21,6 +21,7 @@ interface ReelsShowcaseProps {
   instagramHandle?: string;
   mode?: "carousel" | "grid";
   showHeader?: boolean;
+  headingAs?: "h1" | "h2";
 }
 
 export function ReelsShowcase({
@@ -29,6 +30,7 @@ export function ReelsShowcase({
   instagramHandle = "@v.v_properties",
   mode = "carousel",
   showHeader = true,
+  headingAs: HeadingTag = "h2",
 }: ReelsShowcaseProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [modalIndex, setModalIndex] = useState<number | null>(null);
@@ -66,9 +68,9 @@ export function ReelsShowcase({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
             <span className="vv-tag vv-tag-dark">REELS &amp; VIDEO TOURS</span>
-            <h2 className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-white">
+            <HeadingTag className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-white">
               See More. <span className="text-[#38BDF8]">Explore Better.</span>
-            </h2>
+            </HeadingTag>
             <p className="mt-3 text-[16px] sm:text-[17px] text-white/70 max-w-xl">
               Take a closer look at our properties, locations and latest
               updates across Coimbatore.

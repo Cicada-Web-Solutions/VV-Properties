@@ -3,6 +3,8 @@
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { DEMO_TESTIMONIALS } from "@/lib/data/demo-data";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
+import { TextReveal } from "@/components/animations/TextReveal";
 import type { SiteSettings } from "@/types/database";
 
 export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
@@ -16,11 +18,15 @@ export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
       <div className="vv-wrap">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
-            <span className="vv-tag">CLIENT PERSPECTIVES</span>
-            <h2 className="mt-4 text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]">
-              Trusted by Buyers in{" "}
-              <span className="text-[#0284C7]">Coimbatore.</span>
-            </h2>
+            <ScrollReveal>
+              <span className="vv-tag">CLIENT PERSPECTIVES</span>
+            </ScrollReveal>
+            <TextReveal
+              as="h2"
+              text="Trusted by Buyers in Coimbatore."
+              highlightWords={["Coimbatore"]}
+              className="mt-4 text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
+            />
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#737373]">
               <span className="inline-flex items-center gap-1 text-[#F2B705]">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -64,7 +70,8 @@ export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
           </div>
         </div>
 
-        <div className="overflow-hidden" ref={emblaRef}>
+        <ScrollReveal delay={0.1}>
+          <div className="overflow-hidden" ref={emblaRef}>
           <div className="flex -ml-5">
             {DEMO_TESTIMONIALS.map((item) => (
               <div
@@ -106,7 +113,8 @@ export function TestimonialsCarousel({ settings }: { settings: SiteSettings }) {
               </div>
             ))}
           </div>
-        </div>
+          </div>
+        </ScrollReveal>
       </div>
     </section>
   );

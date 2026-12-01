@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AVAILABILITY_STATUSES,
   BUDGET_RANGES,
   PROPERTY_TYPES,
   type Property,
@@ -31,7 +30,6 @@ export function PropertiesCatalog({
   properties,
   total,
   locations,
-  usingDemoData,
   pageSize,
 }: PropertiesCatalogProps) {
   const router = useRouter();
@@ -46,7 +44,6 @@ export function PropertiesCatalog({
   const currentMinPrice = searchParams.get("minPrice") ?? "";
   const currentMaxPrice = searchParams.get("maxPrice") ?? "";
   const currentBudget = searchParams.get("budget") ?? "";
-  const currentStatus = searchParams.get("status") ?? "All";
   const currentFeatured = searchParams.get("featured") === "true";
   const currentSort = searchParams.get("sort") ?? "featured";
   const currentPage = Number(searchParams.get("page") ?? "1") || 1;
@@ -90,7 +87,6 @@ export function PropertiesCatalog({
       currentMinPrice ||
       currentMaxPrice ||
       currentBudget ||
-      (currentStatus && currentStatus !== "All") ||
       currentFeatured
   );
 
@@ -212,33 +208,6 @@ export function PropertiesCatalog({
         </div>
       </div>
 
-      {/* Availability Status */}
-      <div>
-        <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-2">
-          Availability Status
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {["All", ...AVAILABILITY_STATUSES].map((status) => {
-            const active = currentStatus === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => updateParams({ status })}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors",
-                  active
-                    ? "bg-[#090D12] text-white border-[#090D12]"
-                    : "bg-white text-[#111111] border-[#E2E8F0] hover:border-[#38BDF8]"
-                )}
-              >
-                {status}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Featured Toggle */}
       <label className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-[#F4F7FA] px-4 py-3 cursor-pointer">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-[#111111]">
@@ -337,11 +306,6 @@ export function PropertiesCatalog({
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
-            {usingDemoData && (
-              <span className="rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-medium text-[#0284C7]">
-                Illustrative Sample Inventory
-              </span>
-            )}
             {hasActiveFilters && (
               <button
                 type="button"

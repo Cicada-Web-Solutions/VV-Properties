@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -110,38 +111,42 @@ export function PropertyGallery({
       )}
 
       {/* Fullscreen Lightbox */}
-      <AnimatePresence>
-        {lightboxOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setLightboxOpen(false)}
-            className="fixed inset-0 z-[90] bg-[#090D12]/95 backdrop-blur-md flex items-center justify-center p-4"
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(false)}
-              aria-label="Close lightbox"
-              className="absolute top-5 right-5 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
-            >
-              <X className="h-5 w-5" />
-            </button>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {lightboxOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setLightboxOpen(false)}
+                className="fixed inset-0 z-[120] bg-[#090D12]/95 backdrop-blur-md flex items-center justify-center p-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  aria-label="Close lightbox"
+                  className="absolute top-5 right-5 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
 
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-5xl aspect-[16/10]"
-            >
-              <Image
-                src={current.image_url}
-                alt={current.alt_text || title}
-                fill
-                className="object-contain"
-              />
-            </div>
-          </motion.div>
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="relative w-full max-w-5xl aspect-[16/10]"
+                >
+                  <Image
+                    src={current.image_url}
+                    alt={current.alt_text || title}
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 }

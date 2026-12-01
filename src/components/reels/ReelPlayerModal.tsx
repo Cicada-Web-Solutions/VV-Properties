@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -53,14 +54,16 @@ export function ReelPlayerModal({
   const igEmbedUrl = reel ? getInstagramEmbedUrl(reel.instagram_url) : null;
   const hasPlayableVideo = Boolean(reel?.video_url);
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {reel && activeIndex !== null && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#090D12]/90 backdrop-blur-md p-3 sm:p-6"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[#090D12]/90 backdrop-blur-md p-3 sm:p-6"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -221,6 +224,7 @@ export function ReelPlayerModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

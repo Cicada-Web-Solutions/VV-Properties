@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, MapPin, Maximize2 } from "lucide-react";
 import type { Property } from "@/types/database";
-import { cn, formatArea, formatPropertyPrice } from "@/lib/utils/format";
+import { formatArea, formatPropertyPrice } from "@/lib/utils/format";
 
 export function PropertyCard({ property }: { property: Property }) {
   const coverImage =
@@ -13,12 +13,6 @@ export function PropertyCard({ property }: { property: Property }) {
 
   const priceDisplay = formatPropertyPrice(property);
   const areaDisplay = formatArea(property.area_value, property.area_unit);
-
-  const statusTone = {
-    Available: "bg-[#E0F2FE] text-[#0284C7] border-[#38BDF8]/40",
-    Booked: "bg-amber-50 text-amber-800 border-amber-200",
-    Sold: "bg-[#111111] text-white border-[#111111]",
-  }[property.availability_status];
 
   return (
     <Link
@@ -36,30 +30,14 @@ export function PropertyCard({ property }: { property: Property }) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/55 via-transparent to-[#090D12]/15" />
 
-        {/* Top Badges */}
-        <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] border backdrop-blur-sm",
-                statusTone
-              )}
-            >
-              {property.availability_status}
+        {/* Featured Tag Only (all publicly listed properties are available) */}
+        {property.is_featured && (
+          <div className="absolute top-4 left-4">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
+              Featured
             </span>
-            {property.is_featured && (
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
-                Featured
-              </span>
-            )}
           </div>
-
-          {property.is_demo && (
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-medium uppercase tracking-[0.1em] bg-[#090D12]/75 text-white/90 backdrop-blur-sm">
-              Sample Preview
-            </span>
-          )}
-        </div>
+        )}
 
         {/* Bottom-left Property Type Pill */}
         <div className="absolute bottom-4 left-4">
@@ -104,7 +82,6 @@ export function PropertyCard({ property }: { property: Property }) {
             )}
           </div>
 
-          {/* Notched Circular Arrow inspired by Builders Pollachi */}
           <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] transition-all duration-300 group-hover:bg-[#0284C7] group-hover:text-white group-hover:rotate-45">
             <ArrowUpRight className="h-5 w-5 stroke-[2.1]" />
           </span>

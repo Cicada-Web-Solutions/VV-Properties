@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TextReveal } from "@/components/animations/TextReveal";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { PropertiesCatalog } from "@/components/properties/PropertiesCatalog";
 import { getPublishedProperties } from "@/lib/data/queries";
 import type { PropertyFilterParams } from "@/types/database";
@@ -66,9 +67,9 @@ export default function PropertiesPage({
     <div className="pt-28 sm:pt-36 pb-16">
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start mb-10">
-          <div>
+          <ScrollReveal immediate>
             <span className="vv-tag">PROPERTY DISCOVERY</span>
-          </div>
+          </ScrollReveal>
           <div>
             <TextReveal
               as="h1"
@@ -77,10 +78,12 @@ export default function PropertiesPage({
               highlightWords={["Coimbatore"]}
               className="text-[38px] sm:text-[54px] lg:text-[64px] font-medium leading-[1.06] tracking-[-0.03em] text-[#111111]"
             />
-            <p className="mt-4 text-[17px] sm:text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
-              Filter by location, property format, budget range, and availability
-              status to find opportunities aligned with your goals.
-            </p>
+            <ScrollReveal immediate delay={0.18}>
+              <p className="mt-4 text-[17px] sm:text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
+                Filter by location, property format, and budget range to find
+                opportunities aligned with your goals.
+              </p>
+            </ScrollReveal>
           </div>
         </div>
 

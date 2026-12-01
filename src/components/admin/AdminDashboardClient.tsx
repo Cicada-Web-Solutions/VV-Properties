@@ -164,6 +164,37 @@ export function AdminDashboardClient({
     }
   };
 
+  const handleHeroImageUpload = async (index: number, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("bucket", "brand-assets");
+    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (res.ok && data.url) {
+      setSettings((prev) => {
+        const next = [
+          prev.hero_images?.[0] ?? "/images/hero-villa.jpg",
+          prev.hero_images?.[1] ?? "/images/villa-duplex.jpg",
+          prev.hero_images?.[2] ?? "/images/cta-twilight.jpg",
+        ];
+        next[index] = data.url;
+        return { ...prev, hero_images: next };
+      });
+    }
+  };
+
+  const updateHeroImageUrl = (index: number, url: string) => {
+    setSettings((prev) => {
+      const next = [
+        prev.hero_images?.[0] ?? "/images/hero-villa.jpg",
+        prev.hero_images?.[1] ?? "/images/villa-duplex.jpg",
+        prev.hero_images?.[2] ?? "/images/cta-twilight.jpg",
+      ];
+      next[index] = url;
+      return { ...prev, hero_images: next };
+    });
+  };
+
   const stats = {
     total: properties.length,
     available: properties.filter((p) => p.availability_status === "Available")
@@ -755,6 +786,86 @@ export function AdminDashboardClient({
                   }
                   className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  LinkedIn URL
+                </label>
+                <input
+                  value={settings.linkedin_url}
+                  onChange={(e) =>
+                    setSettings({ ...settings, linkedin_url: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  X (Twitter) URL
+                </label>
+                <input
+                  value={settings.x_url}
+                  onChange={(e) =>
+                    setSettings({ ...settings, x_url: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Hero Carousel 3 Images */}
+            <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
+                  Homepage Hero Carousel (3 Images)
+                </p>
+                <p className="text-xs text-[#737373]">
+                  Upload or paste URLs for the 3 architectural photos shown in
+                  the homepage hero carousel.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[0, 1, 2].map((idx) => {
+                  const val = settings.hero_images?.[idx] ?? "";
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-[#737373]">
+                          Slide {idx + 1}
+                        </span>
+                        <label className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] cursor-pointer">
+                          <Upload className="h-3 w-3" />
+                          <span>Upload</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleHeroImageUpload(idx, f);
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {val && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={val}
+                          alt={`Hero slide ${idx + 1}`}
+                          className="h-24 w-full rounded-xl object-cover border border-[#E2E8F0]"
+                        />
+                      )}
+                      <input
+                        value={val}
+                        onChange={(e) =>
+                          updateHeroImageUrl(idx, e.target.value)
+                        }
+                        placeholder="/images/hero-villa.jpg"
+                        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-xs"
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

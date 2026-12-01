@@ -1,19 +1,84 @@
-import { Clock, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
+import { ScrollReveal } from "@/components/animations/ScrollReveal";
+import { TextReveal } from "@/components/animations/TextReveal";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  WhatsAppIcon,
+  XIcon,
+} from "@/components/ui/BrandIcons";
+import { buildWhatsAppUrl } from "@/lib/utils/format";
 import type { SiteSettings } from "@/types/database";
 
 export function ContactSection({ settings }: { settings: SiteSettings }) {
+  const whatsappUrl = buildWhatsAppUrl(
+    settings.whatsapp_number,
+    "Hello V.V Properties, I would like to enquire about properties in Coimbatore."
+  );
+
+  const socialItems = [
+    {
+      label: "Instagram",
+      href: settings.instagram_url || "#contact",
+      icon: InstagramIcon,
+      configured: Boolean(settings.instagram_url),
+      isText: false,
+    },
+    {
+      label: "WhatsApp",
+      href: whatsappUrl || "#contact",
+      icon: WhatsAppIcon,
+      configured: Boolean(whatsappUrl),
+      isText: false,
+    },
+    {
+      label: "Facebook",
+      href: settings.facebook_url || "#contact",
+      icon: FacebookIcon,
+      configured: Boolean(settings.facebook_url),
+      isText: false,
+    },
+    {
+      label: "LinkedIn",
+      href: settings.linkedin_url || "#contact",
+      icon: LinkedInIcon,
+      configured: Boolean(settings.linkedin_url),
+      isText: false,
+    },
+    {
+      label: "X",
+      href: settings.x_url || "#contact",
+      icon: XIcon,
+      configured: Boolean(settings.x_url),
+      isText: false,
+    },
+    {
+      label: "Google Business Profile",
+      href: settings.google_business_url,
+      icon: null,
+      configured: Boolean(settings.google_business_url),
+      isText: true,
+    },
+  ];
+
   return (
-    <section id="contact" className="py-16 sm:py-24 bg-[#F4F7FA]/80 border-t border-[#E2E8F0]">
+    <section
+      id="contact"
+      className="py-16 sm:py-24 bg-[#F4F7FA]/80 border-t border-[#E2E8F0]"
+    >
       <div className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 lg:gap-16 items-start">
           {/* Left Editorial Contact Details */}
-          <div>
+          <ScrollReveal>
             <span className="vv-tag">GET IN TOUCH</span>
-            <h2 className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]">
-              Let&apos;s Find the Right{" "}
-              <span className="text-[#0284C7]">Property.</span>
-            </h2>
+            <TextReveal
+              as="h2"
+              text={"Let's Find the Right\nProperty."}
+              highlightWords={["Property"]}
+              className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
+            />
             <p className="mt-4 text-[16px] sm:text-[17px] leading-relaxed text-[#737373] max-w-md">
               Share your preferred location, budget, and property type. Our
               Coimbatore team will follow up with relevant options and site
@@ -72,25 +137,47 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                 </div>
               )}
 
-              <a
-                href={settings.google_business_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-white border border-[#E2E8F0] hover:border-[#38BDF8] px-5 py-3 text-sm font-medium text-[#111111] transition-colors"
-              >
-                <span>Open V.V Properties on Google Business Profile</span>
-                <ExternalLink className="h-4 w-4 text-[#0284C7]" />
-              </a>
+              {/* Social Icons Row: Instagram, WhatsApp, Facebook, LinkedIn, X, Google (G) */}
+              <div className="rounded-[22px] bg-white border border-[#E2E8F0] p-5">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#737373] mb-3">
+                  Connect With Us
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {socialItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <a
+                        key={item.label}
+                        href={item.href}
+                        target={item.configured ? "_blank" : undefined}
+                        rel={item.configured ? "noopener noreferrer" : undefined}
+                        aria-label={item.label}
+                        title={
+                          item.configured
+                            ? item.label
+                            : `${item.label} (configurable in Admin Settings)`
+                        }
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F4F7FA] text-[#111111] hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
+                      >
+                        {item.isText ? "G" : Icon ? <Icon className="h-4 w-4" /> : null}
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Right Form Card */}
-          <div className="rounded-[28px] bg-white border border-[#E2E8F0] p-6 sm:p-8 lg:p-10 shadow-[0_12px_40px_rgba(9,13,18,0.04)]">
+          <ScrollReveal
+            delay={0.1}
+            className="rounded-[28px] bg-white border border-[#E2E8F0] p-6 sm:p-8 lg:p-10 shadow-[0_12px_40px_rgba(9,13,18,0.04)]"
+          >
             <EnquiryForm
               whatsappNumber={settings.whatsapp_number}
               sourcePage="/"
             />
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </section>

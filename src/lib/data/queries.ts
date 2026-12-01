@@ -46,7 +46,8 @@ function filterAndSortProperties(
   items: Property[],
   filters: PropertyFilterParams
 ): { filtered: Property[]; total: number } {
-  let result = [...items];
+  // Public catalog only surfaces available & published properties
+  let result = items.filter((p) => p.availability_status === "Available");
 
   if (filters.search?.trim()) {
     const q = filters.search.trim().toLowerCase();
@@ -147,6 +148,7 @@ export async function getPublishedProperties(
       .from("properties")
       .select("*, property_images(*)")
       .eq("is_published", true)
+      .eq("availability_status", "Available")
       .order("is_featured", { ascending: false })
       .order("created_at", { ascending: false });
 
@@ -190,6 +192,7 @@ export async function getPropertyBySlug(slug: string): Promise<Property | null> 
       .select("*, property_images(*)")
       .eq("slug", slug)
       .eq("is_published", true)
+      .eq("availability_status", "Available")
       .maybeSingle();
 
     if (error || !data) {

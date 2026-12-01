@@ -24,13 +24,21 @@ This creates:
   - Public visitors can only read published properties, published reels, and site settings, and submit enquiries.
   - Only users with `profiles.role = 'admin'` can create/update/delete listings, reels, enquiries, settings, or storage files.
 
-## 4. Create Your First Admin User
-1. In **Supabase Dashboard -> Authentication -> Users**, click **Add user** and create an account with your admin email & password.
-2. Promote that user to `admin` in the SQL Editor:
+## 4. Create Your Two Admin Accounts
+Option A — Run the provisioning script (recommended for creating both admin accounts at once):
+```bash
+ADMIN_1_EMAIL=admin1@yourdomain.com ADMIN_1_PASSWORD=StrongPassword1! \
+ADMIN_2_EMAIL=admin2@yourdomain.com ADMIN_2_PASSWORD=StrongPassword2! \
+node scripts/create-admin-accounts.mjs
+```
+
+Option B — Create via Supabase Dashboard:
+1. In **Supabase Dashboard -> Authentication -> Users**, click **Add user** and create your admin accounts.
+2. Promote those users to `admin` in the SQL Editor:
 ```sql
 UPDATE public.profiles
 SET role = 'admin'
-WHERE email = 'your-admin@example.com';
+WHERE email IN ('admin1@yourdomain.com', 'admin2@yourdomain.com');
 ```
 3. Visit `/admin/login` and sign in.
 

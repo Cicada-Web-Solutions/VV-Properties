@@ -96,6 +96,15 @@ export const enquiryUpdateSchema = z.object({
 export const siteSettingsSchema = z.object({
   business_name: z.string().trim().min(2).max(120),
   logo_url: z.string().trim().min(1).max(1000),
+  hero_images: z
+    .array(z.string().trim().min(1).max(1000))
+    .min(1)
+    .max(6)
+    .default([
+      "/images/hero-villa.jpg",
+      "/images/villa-duplex.jpg",
+      "/images/cta-twilight.jpg",
+    ]),
   phone: z.string().trim().max(40).default(""),
   whatsapp_number: z.string().trim().max(40).default(""),
   email: z.string().trim().max(140).default(""),
@@ -107,6 +116,8 @@ export const siteSettingsSchema = z.object({
   instagram_handle: z.string().trim().max(80).default(""),
   facebook_url: z.string().trim().max(500).default(""),
   youtube_url: z.string().trim().max(500).default(""),
+  linkedin_url: z.string().trim().max(500).default(""),
+  x_url: z.string().trim().max(500).default(""),
 });
 
 export const adminLoginSchema = z.object({

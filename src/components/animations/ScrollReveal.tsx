@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { cn } from "@/lib/utils/format";
+
+gsap.registerPlugin(ScrollTrigger);
+
+interface ScrollRevealProps {
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+  delay?: number;
+  y?: number;
+  immediate?: boolean;
+  staggerSelector?: string;
+}
+
+export function ScrollReveal({
+  children,
+  className,
+  id,
+  delay = 0,
+  y = 26,
+  immediate = false,
+  staggerSelector,
+}: ScrollRevealProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced) return;
+
+    const targets = staggerSelector
+      ? el.querySelectorAll(staggerSelector)
+      : [el];
+    if (targets.length === 0) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        targets,
+        { y, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: staggerSelector ? 0.1 : 0,
+          delay,
+          ease: "power3.out",
+          ...(immediate
+            ? {}
+            : {
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top 88%",
+                  once: true,
+                },
+              }),
+        }
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, [delay, immediate, staggerSelector, y]);
+
+  return (
+    <div ref={ref} id={id} className={cn(className)}>
+      {children}
+    </div>
+  );
+}

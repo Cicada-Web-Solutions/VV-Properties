@@ -110,7 +110,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
 
             {/* Right Controls */}
             <div className="hidden lg:flex items-center gap-4 shrink-0">
-              {settings.phone ? (
+              {settings.phone && (
                 <a
                   href={`tel:${settings.phone.replace(/\s+/g, "")}`}
                   className="hidden xl:inline-flex items-center gap-2 text-[14px] font-medium text-[#737373] hover:text-[#111111] transition-colors whitespace-nowrap"
@@ -118,14 +118,6 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                   <Phone className="h-3.5 w-3.5 text-[#0284C7]" />
                   <span>{settings.phone}</span>
                 </a>
-              ) : (
-                <Link
-                  href="/reels"
-                  className="hidden xl:inline-flex items-center gap-1.5 text-[14px] font-medium text-[#737373] hover:text-[#0284C7] transition-colors whitespace-nowrap"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-                  <span>Video Tours</span>
-                </Link>
               )}
 
               <Link
