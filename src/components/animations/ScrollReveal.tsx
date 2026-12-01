@@ -53,9 +53,10 @@ export function ScrollReveal({
           y: 0,
           opacity: 1,
           duration: 0.72,
-          stagger: staggerSelector ? 0.09 : 0,
+          stagger: staggerSelector ? 0.08 : 0,
           delay,
-          ease: "power3.out",
+          ease: "expo.out",
+          force3D: true,
           ...(immediate || alreadyVisible
             ? {}
             : {

@@ -40,23 +40,27 @@ export function TextReveal({
       return;
     }
 
+    const rect = el.getBoundingClientRect();
+    const alreadyVisible = rect.top < window.innerHeight * 0.96;
+
     const ctx = gsap.context(() => {
       gsap.fromTo(
         words,
-        { yPercent: 110, opacity: 0 },
+        { yPercent: 105, opacity: 0 },
         {
           yPercent: 0,
           opacity: 1,
-          duration: 0.85,
-          stagger: 0.045,
+          duration: 0.78,
+          stagger: 0.04,
           delay,
-          ease: "power3.out",
-          ...(immediate
+          ease: "expo.out",
+          force3D: true,
+          ...(immediate || alreadyVisible
             ? {}
             : {
                 scrollTrigger: {
                   trigger: el,
-                  start: "top 86%",
+                  start: "top 92%",
                   once: true,
                 },
               }),

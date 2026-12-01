@@ -34,22 +34,25 @@ export function ImageReveal({
     if (prefersReduced) return;
 
     const media = el.querySelector("img");
+    const rect = el.getBoundingClientRect();
+    const alreadyVisible = rect.top < window.innerHeight * 0.96;
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         el,
-        { clipPath: "inset(8% 0% 8% 0% round 28px)", opacity: 0.6 },
+        { clipPath: "inset(6% 0% 6% 0% round 28px)", opacity: 0.75 },
         {
           clipPath: "inset(0% 0% 0% 0% round 28px)",
           opacity: 1,
-          duration: 1.15,
-          ease: "power3.out",
-          ...(immediate
+          duration: 0.95,
+          ease: "expo.out",
+          force3D: true,
+          ...(immediate || alreadyVisible
             ? {}
             : {
                 scrollTrigger: {
                   trigger: el,
-                  start: "top 88%",
+                  start: "top 92%",
                   once: true,
                 },
               }),
@@ -59,17 +62,18 @@ export function ImageReveal({
       if (media) {
         gsap.fromTo(
           media,
-          { scale: 1.12 },
+          { scale: 1.09 },
           {
             scale: 1,
-            duration: 1.5,
-            ease: "power2.out",
-            ...(immediate
+            duration: 1.15,
+            ease: "expo.out",
+            force3D: true,
+            ...(immediate || alreadyVisible
               ? {}
               : {
                   scrollTrigger: {
                     trigger: el,
-                    start: "top 88%",
+                    start: "top 92%",
                     once: true,
                   },
                 }),
@@ -78,13 +82,14 @@ export function ImageReveal({
 
         if (parallax && !isMobile) {
           gsap.to(media, {
-            yPercent: -6,
+            yPercent: -5,
             ease: "none",
+            force3D: true,
             scrollTrigger: {
               trigger: el,
               start: "top bottom",
               end: "bottom top",
-              scrub: 1.1,
+              scrub: 0.55,
             },
           });
         }

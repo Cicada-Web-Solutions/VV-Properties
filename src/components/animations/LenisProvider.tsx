@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import Lenis from "lenis";
+import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
@@ -11,25 +12,31 @@ gsap.registerPlugin(ScrollTrigger);
 function LenisController() {
   const lenisRef = useRef<Lenis | null>(null);
   const pathname = usePathname();
+  const isAdmin = pathname.startsWith("/admin");
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
-    if (prefersReducedMotion || pathname.startsWith("/admin")) {
+    if (prefersReducedMotion || isAdmin) {
+      if (lenisRef.current) {
+        lenisRef.current.destroy();
+        lenisRef.current = null;
+      }
       return;
     }
 
+    if (lenisRef.current) return;
+
     const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      lerp: 0.1,
+      wheelMultiplier: 1,
+      touchMultiplier: 1.35,
       smoothWheel: true,
-      touchMultiplier: 1.5,
     });
 
     lenisRef.current = lenis;
-
     lenis.on("scroll", ScrollTrigger.update);
 
     const rafCallback = (time: number) => {
@@ -44,7 +51,7 @@ function LenisController() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [pathname]);
+  }, [isAdmin]);
 
   useEffect(() => {
     if (lenisRef.current) {
@@ -52,10 +59,11 @@ function LenisController() {
     } else {
       window.scrollTo(0, 0);
     }
-    const timer = setTimeout(() => {
+
+    const rafId = requestAnimationFrame(() => {
       ScrollTrigger.refresh();
-    }, 120);
-    return () => clearTimeout(timer);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [pathname]);
 
   return null;
