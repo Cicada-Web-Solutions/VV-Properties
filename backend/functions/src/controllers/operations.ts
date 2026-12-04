@@ -17,7 +17,7 @@ const router = Router();
 const db = () => admin.firestore();
 
 // 1. Customers Module
-router.post('/customers', requireAuth, requireRole(['admin', 'agent']), validateSchema(CustomerSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+router.post('/customers', requireAuth, requireRole(['super_admin', 'admin', 'sales_executive', 'property_manager']), validateSchema(CustomerSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const docRef = await db().collection('customers').add({
       ...req.body,
@@ -36,7 +36,7 @@ router.get('/customers', requireAuth, async (req: AuthenticatedRequest, res: Res
 });
 
 // 2. Enquiries & Followups
-router.post('/enquiries/:enquiryId/followups', requireAuth, requireRole(['admin', 'agent']), validateSchema(FollowupSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+router.post('/enquiries/:enquiryId/followups', requireAuth, requireRole(['super_admin', 'admin', 'sales_executive', 'property_manager']), validateSchema(FollowupSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const { enquiryId } = req.params;
     const docRef = await db().collection('enquiries').doc(enquiryId).collection('followups').add({
@@ -48,7 +48,7 @@ router.post('/enquiries/:enquiryId/followups', requireAuth, requireRole(['admin'
 });
 
 // 3. Media Metadata Library
-router.post('/media', requireAuth, requireRole(['admin', 'agent']), validateSchema(MediaMetaSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+router.post('/media', requireAuth, requireRole(['super_admin', 'admin', 'sales_executive', 'property_manager']), validateSchema(MediaMetaSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const docRef = await db().collection('media_library').add({
       ...req.body,
@@ -70,7 +70,7 @@ router.post('/site-visits', requireAuth, validateSchema(SiteVisitSchema), async 
 });
 
 // 5. Tasks Management
-router.post('/tasks', requireAuth, requireRole(['admin', 'agent']), validateSchema(TaskSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+router.post('/tasks', requireAuth, requireRole(['super_admin', 'admin', 'sales_executive', 'property_manager']), validateSchema(TaskSchema), async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const docRef = await db().collection('tasks').add({
       ...req.body,

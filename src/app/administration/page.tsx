@@ -11,20 +11,23 @@ import {
   Download,
   RefreshCw,
   Copy,
+  UserPlus,
+  KeyRound,
+  Eye,
 } from 'lucide-react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { PortalShell } from '@/components/layout/PortalShell';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/Badge';
-import { ConfirmDialog } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { demoStore } from '@/lib/demo/demoStore';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { hasPermission, ROLE_BADGE_STYLES, ROLE_LABELS } from '@/lib/rbac';
-import { cn, downloadCsv, formatDateTime } from '@/lib/utils';
+import { cn, downloadCsv, formatDate, formatDateTime } from '@/lib/utils';
 import { adminRepo, DEFAULT_SYSTEM_SETTINGS } from '@/lib/repositories/adminRepo';
-import type { ActivityLog, SystemSettings, UserProfile, UserRole } from '@/types/models';
+import type { ActivityLog, SystemSettings, UserProfile, UserRole, UserStatus } from '@/types/models';
 
 type AdminTab = 'users' | 'roles' | 'logs' | 'settings' | 'health';
 
@@ -42,6 +45,22 @@ export default function AdministrationPage() {
   const { toast } = useToast();
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  // Add Team Member workflow
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [addUserStep, setAddUserStep] = useState<'form' | 'review'>('form');
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [newUserForm, setNewUserForm] = useState({
+    displayName: '',
+    email: '',
+    phone: '',
+    role: 'sales_executive' as UserRole,
+    status: 'active' as UserStatus,
+    department: '',
+  });
+  const [viewUser, setViewUser] = useState<UserProfile | null>(null);
+  const [statusTarget, setStatusTarget] = useState<UserProfile | null>(null);
+  const [resetPwdTarget, setResetPwdTarget] = useState<UserProfile | null>(null);
 
   const canManageRoles = hasPermission(role, 'admin:roles');
   const canEditSettings = hasPermission(role, 'admin:settings');
@@ -244,6 +263,27 @@ export default function AdministrationPage() {
                       </option>
                     ))}
                   </select>
+                  {canEditSettings && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<UserPlus className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        setAddUserStep('form');
+                        setNewUserForm({
+                          displayName: '',
+                          email: '',
+                          phone: '',
+                          role: 'sales_executive',
+                          status: 'active',
+                          department: '',
+                        });
+                        setAddUserOpen(true);
+                      }}
+                    >
+                      Add Team Member
+                    </Button>
+                  )}
                 </div>
               }
             />
@@ -251,10 +291,11 @@ export default function AdministrationPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Name &amp; Email</th>
                     <th className="px-4 py-3">Role</th>
                     <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Created</th>
+                    <th className="px-4 py-3">Last Sign-In</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -272,10 +313,9 @@ export default function AdministrationPage() {
                     .map((u) => (
                       <tr key={u.userId} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{u.displayName}</p>
+                          <p className="font-semibold text-[#101722]">{u.displayName}</p>
                           <p className="text-[11px] text-slate-500">{u.email}</p>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{u.phone || '—'}</td>
                         <td className="px-4 py-3">
                           {canManageRoles ? (
                             <select
@@ -305,21 +345,40 @@ export default function AdministrationPage() {
                         <td className="px-4 py-3">
                           <StatusBadge status={u.status} />
                         </td>
+                        <td className="px-4 py-3 text-slate-500 tabular-nums">
+                          {formatDate(u.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 text-slate-500 tabular-nums">
+                          {u.lastSignInAt ? formatDate(u.lastSignInAt) : '—'}
+                        </td>
                         <td className="px-4 py-3 text-right">
-                          {canManageRoles && (
+                          <div className="inline-flex items-center gap-1">
                             <Button
                               size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                adminRepo.updateUserStatus(
-                                  u.userId,
-                                  u.status === 'active' ? 'suspended' : 'active'
-                                )
-                              }
-                            >
-                              {u.status === 'active' ? 'Suspend' : 'Activate'}
-                            </Button>
-                          )}
+                              variant="ghost"
+                              onClick={() => setViewUser(u)}
+                              aria-label={`View ${u.displayName}`}
+                              icon={<Eye className="h-3.5 w-3.5" />}
+                            />
+                            {canEditSettings && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setResetPwdTarget(u)}
+                                  aria-label={`Send password reset to ${u.displayName}`}
+                                  icon={<KeyRound className="h-3.5 w-3.5" />}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setStatusTarget(u)}
+                                >
+                                  {u.status === 'active' ? 'Disable' : 'Enable'}
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -717,6 +776,283 @@ export default function AdministrationPage() {
             </Card>
           </div>
         )}
+        {/* Add Team Member Modal (2-Step Review & Confirm) */}
+        <Modal
+          open={addUserOpen}
+          onClose={() => setAddUserOpen(false)}
+          title="Add Team Member"
+          subtitle={
+            addUserStep === 'form'
+              ? 'Step 1 of 2 — Enter authorized staff details'
+              : 'Step 2 of 2 — Review & confirm account creation'
+          }
+          size="md"
+          footer={
+            addUserStep === 'form' ? (
+              <>
+                <Button variant="outline" onClick={() => setAddUserOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" form="add-team-member-form">
+                  Review Details
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setAddUserStep('form')}>
+                  Back
+                </Button>
+                <Button
+                  loading={creatingUser}
+                  onClick={async () => {
+                    setCreatingUser(true);
+                    try {
+                      await adminRepo.createTeamMember(newUserForm);
+                      toast({
+                        title: `Account created for ${newUserForm.displayName}`,
+                        description:
+                          mode === 'live'
+                            ? 'Firebase Auth account & Firestore profile created.'
+                            : 'Added to isolated Demo Mode team directory.',
+                        variant: 'success',
+                      });
+                      setAddUserOpen(false);
+                    } catch (err) {
+                      toast({
+                        title: 'Account creation failed',
+                        description: err instanceof Error ? err.message : 'Error',
+                        variant: 'error',
+                      });
+                    } finally {
+                      setCreatingUser(false);
+                    }
+                  }}
+                >
+                  Confirm &amp; Create Account
+                </Button>
+              </>
+            )
+          }
+        >
+          {addUserStep === 'form' ? (
+            <form
+              id="add-team-member-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAddUserStep('review');
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={newUserForm.displayName}
+                  onChange={(e) =>
+                    setNewUserForm({ ...newUserForm, displayName: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newUserForm.email}
+                  onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    value={newUserForm.phone}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, phone: e.target.value })}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Department</label>
+                  <input
+                    type="text"
+                    value={newUserForm.department}
+                    onChange={(e) =>
+                      setNewUserForm({ ...newUserForm, department: e.target.value })
+                    }
+                    placeholder="e.g., Client Advisory"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Role *</label>
+                  <select
+                    value={newUserForm.role}
+                    onChange={(e) =>
+                      setNewUserForm({ ...newUserForm, role: e.target.value as UserRole })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
+                    {ALL_ROLES.filter(
+                      (r) => role === 'super_admin' || (r !== 'super_admin' && r !== 'admin')
+                    ).map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Account Status
+                  </label>
+                  <select
+                    value={newUserForm.status}
+                    onChange={(e) =>
+                      setNewUserForm({ ...newUserForm, status: e.target.value as UserStatus })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-[#F5F7FA] p-4 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Full Name</span>
+                <span className="font-semibold text-[#101722]">{newUserForm.displayName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Email</span>
+                <span className="font-semibold text-[#101722]">{newUserForm.email}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Phone</span>
+                <span className="text-slate-700">{newUserForm.phone || '—'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Role</span>
+                <span className="font-semibold text-[#2863A8]">
+                  {ROLE_LABELS[newUserForm.role]}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Status</span>
+                <StatusBadge status={newUserForm.status} />
+              </div>
+              <p className="border-t border-slate-200 pt-2.5 text-[11px] text-slate-500">
+                {mode === 'live'
+                  ? 'Creates Firebase Authentication account via trusted server endpoint, assigns custom claims, and writes Firestore profile.'
+                  : 'Creates synthetic team profile in isolated local Demo Mode.'}
+              </p>
+            </div>
+          )}
+        </Modal>
+
+        {/* View User Profile Modal */}
+        <Modal
+          open={Boolean(viewUser)}
+          onClose={() => setViewUser(null)}
+          title={viewUser?.displayName || 'User Profile'}
+          subtitle={viewUser?.email}
+          size="md"
+          footer={
+            <Button variant="outline" onClick={() => setViewUser(null)}>
+              Close
+            </Button>
+          }
+        >
+          {viewUser && (
+            <div className="space-y-2.5 text-xs">
+              <div className="flex justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-500">UID</span>
+                <span className="font-mono text-slate-700">{viewUser.userId}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-500">Role</span>
+                <span className="font-semibold text-[#101722]">{ROLE_LABELS[viewUser.role]}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-500">Department</span>
+                <span className="text-slate-700">{viewUser.department || '—'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-500">Phone</span>
+                <span className="text-slate-700">{viewUser.phone || '—'}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Created</span>
+                <span className="text-slate-700">{formatDate(viewUser.createdAt)}</span>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        {/* Enable / Disable User Confirmation */}
+        <ConfirmDialog
+          open={Boolean(statusTarget)}
+          onClose={() => setStatusTarget(null)}
+          onConfirm={async () => {
+            if (!statusTarget) return;
+            const nextStatus = statusTarget.status === 'active' ? 'suspended' : 'active';
+            try {
+              await adminRepo.updateUserStatus(statusTarget.userId, nextStatus);
+              toast({ title: `Account ${nextStatus}`, variant: 'success' });
+            } catch (err) {
+              toast({
+                title: 'Status update failed',
+                description: err instanceof Error ? err.message : 'Error',
+                variant: 'error',
+              });
+            }
+            setStatusTarget(null);
+          }}
+          title={statusTarget?.status === 'active' ? 'Disable Account' : 'Enable Account'}
+          description={`Are you sure you want to ${
+            statusTarget?.status === 'active' ? 'disable' : 'enable'
+          } "${statusTarget?.displayName}" (${statusTarget?.email})?`}
+          confirmLabel={statusTarget?.status === 'active' ? 'Disable Account' : 'Enable Account'}
+        />
+
+        {/* Send Password Reset Confirmation */}
+        <ConfirmDialog
+          open={Boolean(resetPwdTarget)}
+          onClose={() => setResetPwdTarget(null)}
+          onConfirm={async () => {
+            if (!resetPwdTarget) return;
+            try {
+              await adminRepo.sendPasswordReset(resetPwdTarget.userId);
+              toast({
+                title: 'Password reset action processed',
+                description: `Issued for ${resetPwdTarget.email}`,
+                variant: 'success',
+              });
+            } catch (err) {
+              toast({
+                title: 'Password reset failed',
+                description: err instanceof Error ? err.message : 'Error',
+                variant: 'error',
+              });
+            }
+            setResetPwdTarget(null);
+          }}
+          destructive={false}
+          title="Send Password Reset"
+          description={`Generate a secure password reset link for ${resetPwdTarget?.displayName} (${resetPwdTarget?.email})?`}
+          confirmLabel="Send Reset"
+        />
+
         <ConfirmDialog
           open={resetConfirmOpen}
           onClose={() => setResetConfirmOpen(false)}

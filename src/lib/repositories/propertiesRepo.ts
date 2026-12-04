@@ -49,6 +49,7 @@ function mapProperty(docSnap: DocumentSnapshot): Property {
     propertyId: docSnap.id,
     title: data.title || '',
     description: data.description || '',
+    propertyType: data.propertyType,
     categoryId: data.categoryId || '',
     categoryName: data.categoryName || '',
     price: Number(data.price || 0),
@@ -59,6 +60,9 @@ function mapProperty(docSnap: DocumentSnapshot): Property {
       city: data.location?.city || '',
       state: data.location?.state || '',
       zipCode: data.location?.zipCode || '',
+      nearbyFacilities: Array.isArray(data.location?.nearbyFacilities)
+        ? data.location.nearbyFacilities
+        : undefined,
       geo: data.location?.geo,
     },
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
@@ -67,6 +71,9 @@ function mapProperty(docSnap: DocumentSnapshot): Property {
       bathrooms: Number(data.specifications?.bathrooms || 0),
       areaSqFt: Number(data.specifications?.areaSqFt || 0),
     },
+    typeDetails: data.typeDetails,
+    legalInfo: data.legalInfo,
+    notes: data.notes,
     media: Array.isArray(data.media) ? data.media : [],
     agentId: data.agentId || '',
     status: (data.status as PropertyStatus) || 'draft',

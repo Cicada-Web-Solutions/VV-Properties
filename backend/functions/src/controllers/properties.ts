@@ -10,7 +10,7 @@ const router = Router();
 router.post(
   '/',
   requireAuth,
-  requireRole(['admin', 'agent']),
+  requireRole(['super_admin', 'admin', 'property_manager', 'content_manager']),
   validateSchema(PropertySchema),
   async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {

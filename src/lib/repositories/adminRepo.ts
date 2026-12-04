@@ -74,6 +74,7 @@ export const adminRepo = {
             status: (d.data().status as UserStatus) || 'active',
             photoURL: d.data().photoURL || '',
             department: d.data().department || '',
+            lastSignInAt: d.data().lastSignInAt,
             createdAt: d.data().createdAt,
             updatedAt: d.data().updatedAt,
           }))
@@ -106,6 +107,80 @@ export const adminRepo = {
       },
       { merge: true }
     );
+  },
+
+  async createTeamMember(payload: {
+    displayName: string;
+    email: string;
+    phone: string;
+    role: UserRole;
+    status: UserStatus;
+    department?: string;
+  }): Promise<{ userId: string; invitationLink?: string }> {
+    if (!isFirebaseConfigured) {
+      const normalized = payload.email.trim().toLowerCase();
+      const exists = demoStore
+        .getSnapshot()
+        .users.some((u) => u.email.toLowerCase() === normalized);
+      if (exists) {
+        throw new Error(`An account with email ${normalized} already exists in Demo Mode.`);
+      }
+      const userId = `demo-user-${Date.now()}`;
+      demoStore.mutate(
+        (draft) => {
+          draft.users.unshift({
+            userId,
+            displayName: payload.displayName.trim(),
+            email: normalized,
+            phone: payload.phone.trim(),
+            role: payload.role,
+            status: payload.status,
+            department: payload.department?.trim() || '',
+            createdAt: new Date().toISOString(),
+          });
+        },
+        'DEMO_USER_ACCOUNT_CREATED',
+        { userId, email: normalized, role: payload.role }
+      );
+      return { userId };
+    }
+
+    if (!API_BASE_URL) {
+      throw new Error(
+        'Cloud Functions API (NEXT_PUBLIC_API_BASE_URL) is required to securely create Firebase Authentication accounts on the server.'
+      );
+    }
+
+    const res = await apiRequest<{
+      success: boolean;
+      data: { userId: string; invitationLink?: string };
+    }>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    return res.data;
+  },
+
+  async sendPasswordReset(targetUid: string): Promise<{ resetLink?: string }> {
+    if (!isFirebaseConfigured) {
+      demoStore.mutate(
+        () => {},
+        'DEMO_PASSWORD_RESET_REQUESTED',
+        { targetUid }
+      );
+      return {};
+    }
+
+    if (!API_BASE_URL) {
+      throw new Error('Cloud Functions API (NEXT_PUBLIC_API_BASE_URL) is required for server-side password reset.');
+    }
+
+    const res = await apiRequest<{ success: boolean; resetLink?: string }>(
+      `/admin/users/${targetUid}/reset-password`,
+      { method: 'POST' }
+    );
+    return { resetLink: res.resetLink };
   },
 
   async updateUserRole(targetUid: string, newRole: UserRole): Promise<{ viaApi: boolean }> {
@@ -148,6 +223,14 @@ export const adminRepo = {
         'DEMO_USER_STATUS_UPDATED',
         { targetUid, status }
       );
+      return;
+    }
+
+    if (API_BASE_URL) {
+      await apiRequest(`/admin/users/${targetUid}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
       return;
     }
 

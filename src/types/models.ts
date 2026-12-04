@@ -21,11 +21,59 @@ export interface UserProfile {
   status: UserStatus;
   photoURL?: string;
   department?: string;
+  lastSignInAt?: FirestoreDate;
   createdAt?: FirestoreDate;
   updatedAt?: FirestoreDate;
 }
 
 export type PropertyStatus = 'draft' | 'active' | 'sold' | 'inactive';
+
+export type PropertyType =
+  | 'apartment'
+  | 'villa'
+  | 'independent_house'
+  | 'plot'
+  | 'commercial'
+  | 'farmland';
+
+export interface PropertyTypeDetails {
+  // Apartment & Villa / Independent House
+  bhk?: number;
+  floorNumber?: number;
+  totalFloors?: number;
+  builtUpAreaSqFt?: number;
+  carpetAreaSqFt?: number;
+  plotAreaSqFt?: number;
+  balconyCount?: number;
+  coveredParking?: number;
+  carParking?: number;
+  furnishing?: 'Unfurnished' | 'Semi-Furnished' | 'Fully Furnished';
+  maintenanceCharge?: string;
+  hasGarden?: boolean;
+  hasTerrace?: boolean;
+  // Residential Plot / Land
+  areaUnit?: 'sq.ft' | 'cents' | 'acres' | 'sq.yd';
+  plotDimensions?: string;
+  roadWidthFt?: number;
+  facing?: 'North' | 'South' | 'East' | 'West' | 'North-East' | 'North-West' | 'South-East' | 'South-West';
+  cornerPlot?: boolean;
+  landUse?: string;
+  approvalType?: string;
+  waterAvailability?: boolean;
+  electricityAvailability?: boolean;
+  // Commercial Property
+  commercialSubtype?: string;
+  washrooms?: number;
+  frontageFt?: number;
+  suitableUsage?: string;
+  // Farmland
+  totalLandArea?: string;
+  soilType?: string;
+  waterSource?: string;
+  roadAccess?: string;
+  landClassification?: string;
+  irrigationFacilities?: string;
+}
 
 export interface PropertyMedia {
   mediaId: string;
@@ -40,6 +88,7 @@ export interface Property {
   propertyId: string;
   title: string;
   description: string;
+  propertyType?: PropertyType;
   categoryId: string;
   categoryName?: string;
   price: number;
@@ -49,6 +98,7 @@ export interface Property {
     city: string;
     state: string;
     zipCode: string;
+    nearbyFacilities?: string[];
     geo?: {
       latitude: number;
       longitude: number;
@@ -60,6 +110,9 @@ export interface Property {
     bathrooms: number;
     areaSqFt: number;
   };
+  typeDetails?: PropertyTypeDetails;
+  legalInfo?: string;
+  notes?: string;
   media: PropertyMedia[];
   agentId: string;
   status: PropertyStatus;
