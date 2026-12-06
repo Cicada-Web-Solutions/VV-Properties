@@ -18,6 +18,7 @@ import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { TextReveal } from "@/components/animations/TextReveal";
 import {
+  getDemoPropertyBySlug,
   getPropertyBySlug,
   getSimilarProperties,
   getSiteSettings,
@@ -39,9 +40,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const property = await getPropertyBySlug(slug);
+  const property = getDemoPropertyBySlug(slug);
   if (!property) {
-    return { title: "Property Not Found" };
+    return {
+      title: "Property Details",
+      description:
+        "View curated residential plots, villas, homes, farmlands, and commercial properties in Coimbatore with V.V Properties.",
+    };
   }
 
   const cover =

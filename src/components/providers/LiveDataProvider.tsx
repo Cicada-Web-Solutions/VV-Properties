@@ -10,11 +10,18 @@ import {
 import {
   collection,
   doc,
+  increment,
   onSnapshot,
   query,
+  serverTimestamp,
+  setDoc,
   where,
 } from "firebase/firestore";
-import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/config";
+import {
+  getFirebaseServices,
+  initFirebaseAnalytics,
+  isFirebaseConfigured,
+} from "@/lib/firebase/config";
 import { previewStore } from "@/lib/firebase/previewStore";
 import {
   mapFirestoreProperty,
@@ -68,11 +75,35 @@ export function LiveDataProvider({
 
     const { db } = getFirebaseServices();
     if (!db) return;
+    void initFirebaseAnalytics();
+
+    if (
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/admin")
+    ) {
+      const dateKey = new Date().toISOString().slice(0, 10);
+      const visitSessionKey = `vv_visit_logged_${dateKey}`;
+      if (!window.sessionStorage.getItem(visitSessionKey)) {
+        window.sessionStorage.setItem(visitSessionKey, "1");
+        void setDoc(
+          doc(db, "site_analytics", dateKey),
+          {
+            date: dateKey,
+            visits: increment(1),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch(() => null);
+      }
+    }
+
+    let hasGlobalSettings = false;
 
     const unsubSettings = onSnapshot(
       doc(db, "system_settings", "global"),
       (snap) => {
         if (snap.exists()) {
+          hasGlobalSettings = true;
           setSettings(mapFirestoreSettings(snap.data()));
         }
       },
@@ -86,11 +117,11 @@ export function LiveDataProvider({
     const unsubProps = onSnapshot(
       propsQuery,
       (snap) => {
-        if (snap.empty) return;
+        if (snap.empty && !hasGlobalSettings) return;
         const mapped = snap.docs
           .map((d) => mapFirestoreProperty(d.id, d.data()))
           .filter((p) => p.is_published && p.availability_status === "Available");
-        if (mapped.length > 0) {
+        if (mapped.length > 0 || hasGlobalSettings) {
           setProperties(mapped);
         }
       },

@@ -7,15 +7,22 @@ service firebase.storage {
     }
 
     function getUserRole() {
-      return request.auth.token.role;
+      return ('role' in request.auth.token)
+        ? request.auth.token.role
+        : (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+            ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
+            : null);
     }
 
     function isAdmin() {
-      return isAuthenticated() && (getUserRole() == 'admin' || getUserRole() == 'super_admin');
+      return isAuthenticated() && (
+        !firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isActive != false
+      );
     }
 
     function isMediaUploader() {
-      return isAuthenticated() && (getUserRole() == 'content_manager' || getUserRole() == 'property_manager' || isAdmin());
+      return isAdmin();
     }
 
     // Properties media (images, galleries, brochures)

@@ -32,8 +32,8 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
       : FALLBACK_HERO_IMAGES;
 
   const slideDelayMs = Math.min(
-    20000,
-    Math.max(1500, Number(liveSettings.hero_slide_delay_ms) || 4800)
+    30000,
+    Math.max(1000, Number(liveSettings.hero_slide_delay_ms) || 4800)
   );
 
   const [activeSlide, setActiveSlide] = useState(0);

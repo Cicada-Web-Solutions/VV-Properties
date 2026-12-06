@@ -29,6 +29,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   google_place_id: "",
   google_maps_embed_url:
     "https://www.google.com/maps?q=11.0337893,76.9532122&z=16&output=embed",
+  gsc_site_url: "https://vvproperties.in/",
   instagram_url: "",
   instagram_handle: "@v.v_properties",
   facebook_url: "",

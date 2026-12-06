@@ -5,6 +5,17 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   images: {
+    localPatterns: [
+      {
+        pathname: "/images/**",
+      },
+      {
+        pathname: "/assets/**",
+      },
+      {
+        pathname: "/api/media/**",
+      },
+    ],
     remotePatterns: [
       {
         protocol: "https",

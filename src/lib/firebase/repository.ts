@@ -13,8 +13,13 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
+import { adminLogs } from "./logs";
 import { previewStore } from "./previewStore";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEMO_PROPERTIES,
+  DEMO_REELS,
+} from "@/lib/data/demo-data";
 import { slugify } from "@/lib/utils/format";
 import type {
   AvailabilityStatus,
@@ -279,6 +284,10 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
     google_maps_embed_url:
       data.google_maps_embed_url ||
       DEFAULT_SITE_SETTINGS.google_maps_embed_url,
+    gsc_site_url:
+      data.gsc_site_url ||
+      data.gscSiteUrl ||
+      DEFAULT_SITE_SETTINGS.gsc_site_url,
     instagram_url:
       data.instagram_url ?? data.instagramUrl ?? DEFAULT_SITE_SETTINGS.instagram_url,
     instagram_handle:
@@ -302,6 +311,7 @@ export const firebaseRepo = {
     enquiries: Enquiry[];
     settings: SiteSettings;
     mode: "live" | "preview";
+    permissionDenied?: boolean;
   }> {
     if (!isFirebaseConfigured) {
       const snap = previewStore.getSnapshot();
@@ -314,27 +324,46 @@ export const firebaseRepo = {
       return { ...snap, mode: "preview" };
     }
 
+    let permissionDenied = false;
+    const handleErr = (err: unknown) => {
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      if (code.includes("permission-denied")) {
+        permissionDenied = true;
+      }
+      return null;
+    };
+
     const [propsSnap, reelsSnap, enqSnap, settingsSnap] = await Promise.all([
-      getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc"))).catch(
-        () => getDocs(collection(db, PROPERTIES_COL))
-      ),
-      getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc"))).catch(
-        () => getDocs(collection(db, REELS_COL))
-      ),
-      getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc"))).catch(
-        () => getDocs(collection(db, ENQUIRIES_COL))
-      ),
-      getDoc(doc(db, SETTINGS_COL, "global")).catch(() => null),
+      getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc")))
+        .catch(() => getDocs(collection(db, PROPERTIES_COL)))
+        .catch(handleErr),
+      getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc")))
+        .catch(() => getDocs(collection(db, REELS_COL)))
+        .catch(handleErr),
+      getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc")))
+        .catch(() => getDocs(collection(db, ENQUIRIES_COL)))
+        .catch(handleErr),
+      getDoc(doc(db, SETTINGS_COL, "global")).catch(handleErr),
     ]);
 
     return {
-      properties: propsSnap.docs.map((d) => mapFirestoreProperty(d.id, d.data())),
-      reels: reelsSnap.docs.map((d) => mapFirestoreReel(d.id, d.data())),
-      enquiries: enqSnap.docs.map((d) => mapFirestoreEnquiry(d.id, d.data())),
+      properties: propsSnap
+        ? propsSnap.docs.map((d) => mapFirestoreProperty(d.id, d.data()))
+        : [],
+      reels: reelsSnap
+        ? reelsSnap.docs.map((d) => mapFirestoreReel(d.id, d.data()))
+        : [],
+      enquiries: enqSnap
+        ? enqSnap.docs.map((d) => mapFirestoreEnquiry(d.id, d.data()))
+        : [],
       settings: mapFirestoreSettings(
-        settingsSnap?.exists() ? settingsSnap.data() : undefined
+        settingsSnap && settingsSnap.exists() ? settingsSnap.data() : undefined
       ),
       mode: "live",
+      permissionDenied,
     };
   },
 
@@ -396,13 +425,25 @@ export const firebaseRepo = {
       ? "inactive"
       : "active";
 
+    const { galleryImages: _ignoredGallery, ...cleanInput } = input;
+    void _ignoredGallery;
+
     const docPayload = {
-      ...input,
+      ...cleanInput,
+      is_demo: Boolean(input.is_demo),
+      images: mappedImages.map((m, idx) => ({
+        id: m.id,
+        property_id: existingId || "pending",
+        image_url: m.image_url,
+        alt_text: m.alt_text,
+        is_cover: m.is_cover,
+        display_order: idx,
+      })),
       cover_image_url: coverUrl,
       // Dual-write fields compatible with team's admin-portal schema
       propertyType: toTeamPropertyType(input.property_type),
       categoryName: input.property_type,
-      priceDisplay: input.price_label || undefined,
+      priceDisplay: input.price_label || null,
       currency: "INR",
       featured: input.is_featured,
       status: firestoreStatus,
@@ -419,9 +460,9 @@ export const firebaseRepo = {
         areaSqFt: input.area_value || 0,
       },
       typeDetails: {
-        plotDimensions: input.plot_dimensions || undefined,
+        plotDimensions: input.plot_dimensions || null,
         areaUnit: input.area_unit || "sq ft",
-        approvalType: input.approval_details || undefined,
+        approvalType: input.approval_details || null,
       },
       updatedAt: serverTimestamp(),
       updated_at: new Date().toISOString(),
@@ -429,6 +470,10 @@ export const firebaseRepo = {
 
     if (existingId) {
       await updateDoc(doc(db, PROPERTIES_COL, existingId), docPayload);
+      void adminLogs.append(
+        "PROPERTY_UPDATED",
+        `${input.title} (${input.property_type}, ${input.is_published ? "Published" : "Draft"})`
+      );
       return existingId;
     }
 
@@ -438,6 +483,10 @@ export const firebaseRepo = {
       createdAt: serverTimestamp(),
       created_at: new Date().toISOString(),
     });
+    void adminLogs.append(
+      "PROPERTY_CREATED",
+      `${input.title} (${input.property_type}, id: ${created.id})`
+    );
     return created.id;
   },
 
@@ -451,6 +500,111 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
     await deleteDoc(doc(db, PROPERTIES_COL, id));
+    void adminLogs.append("PROPERTY_DELETED", `Deleted property ID ${id}`);
+  },
+
+  async setPropertyPublished(id: string, isPublished: boolean): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        const idx = draft.properties.findIndex((p) => p.id === id);
+        if (idx >= 0) {
+          draft.properties[idx] = {
+            ...draft.properties[idx],
+            is_published: isPublished,
+            updated_at: new Date().toISOString(),
+          };
+        }
+      });
+      void adminLogs.append(
+        isPublished ? "PROPERTY_PUBLISHED" : "PROPERTY_UNPUBLISHED",
+        `Property ${id}`
+      );
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const snap = await getDoc(doc(db, PROPERTIES_COL, id));
+    const currentAvail = snap.exists()
+      ? (snap.data().availability_status as AvailabilityStatus | undefined)
+      : "Available";
+
+    const nextStatus = !isPublished
+      ? "draft"
+      : currentAvail === "Sold"
+      ? "sold"
+      : currentAvail === "Booked"
+      ? "inactive"
+      : "active";
+
+    await updateDoc(doc(db, PROPERTIES_COL, id), {
+      is_published: isPublished,
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+      updated_at: new Date().toISOString(),
+    });
+    void adminLogs.append(
+      isPublished ? "PROPERTY_PUBLISHED" : "PROPERTY_UNPUBLISHED",
+      `Property ${snap.exists() ? String(snap.data().title || id) : id}`
+    );
+  },
+
+  async seedInitialData(): Promise<{
+    propertiesAdded: number;
+    reelsAdded: number;
+  }> {
+    if (!isFirebaseConfigured) {
+      previewStore.reset();
+      return {
+        propertiesAdded: DEMO_PROPERTIES.length,
+        reelsAdded: DEMO_REELS.length,
+      };
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const existingProps = await getDocs(collection(db, PROPERTIES_COL));
+    let propertiesAdded = 0;
+    if (existingProps.empty) {
+      for (const prop of DEMO_PROPERTIES) {
+        await this.saveProperty({
+          ...prop,
+          is_demo: false,
+          galleryImages: prop.images?.map((img) => ({
+            image_url: img.image_url,
+            alt_text: img.alt_text,
+            is_cover: img.is_cover,
+          })),
+        });
+        propertiesAdded++;
+      }
+    }
+
+    const existingReels = await getDocs(collection(db, REELS_COL));
+    let reelsAdded = 0;
+    if (existingReels.empty) {
+      for (const reel of DEMO_REELS) {
+        await this.saveReel({
+          ...reel,
+          is_demo: false,
+        });
+        reelsAdded++;
+      }
+    }
+
+    const settingsSnap = await getDoc(doc(db, SETTINGS_COL, "global"));
+    if (!settingsSnap.exists()) {
+      await this.saveSettings(DEFAULT_SITE_SETTINGS);
+    }
+
+    void adminLogs.append(
+      "DATABASE_SEEDED",
+      `Seeded ${propertiesAdded} properties and ${reelsAdded} reels`
+    );
+
+    return { propertiesAdded, reelsAdded };
   },
 
   async saveReel(
@@ -479,22 +633,28 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
 
+    const { is_demo: _ignoredReelDemo, ...cleanReelInput } = input;
+    void _ignoredReelDemo;
+
     if (existingId) {
       await updateDoc(doc(db, REELS_COL, existingId), {
-        ...input,
+        ...cleanReelInput,
         updatedAt: serverTimestamp(),
         updated_at: new Date().toISOString(),
       });
+      void adminLogs.append("REEL_UPDATED", `${input.title} (${input.category})`);
       return existingId;
     }
 
     const created = await addDoc(collection(db, REELS_COL), {
-      ...input,
+      ...cleanReelInput,
+      is_demo: Boolean(input.is_demo),
       createdAt: serverTimestamp(),
       created_at: new Date().toISOString(),
       updatedAt: serverTimestamp(),
       updated_at: new Date().toISOString(),
     });
+    void adminLogs.append("REEL_CREATED", `${input.title} (${input.category})`);
     return created.id;
   },
 
@@ -503,11 +663,13 @@ export const firebaseRepo = {
       previewStore.mutate((draft) => {
         draft.reels = draft.reels.filter((r) => r.id !== id);
       });
+      void adminLogs.append("REEL_DELETED", `Deleted reel ID ${id}`);
       return;
     }
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
     await deleteDoc(doc(db, REELS_COL, id));
+    void adminLogs.append("REEL_DELETED", `Deleted reel ID ${id}`);
   },
 
   async createEnquiry(payload: {
@@ -576,6 +738,12 @@ export const firebaseRepo = {
       updated_at: now,
     });
 
+    void adminLogs.append(
+      "NEW_ENQUIRY",
+      `${payload.name} (${payload.phone})${payload.property_title ? ` re: ${payload.property_title}` : ""}`,
+      payload.email || payload.name
+    );
+
     return { id: ref.id, persisted: true };
   },
 
@@ -596,6 +764,7 @@ export const firebaseRepo = {
           };
         }
       });
+      void adminLogs.append("ENQUIRY_UPDATED", `Enquiry ${id} -> ${status}`);
       return;
     }
 
@@ -607,6 +776,7 @@ export const firebaseRepo = {
       updatedAt: serverTimestamp(),
       updated_at: new Date().toISOString(),
     });
+    void adminLogs.append("ENQUIRY_UPDATED", `Enquiry ${id} -> ${status}`);
   },
 
   async deleteEnquiry(id: string): Promise<void> {
@@ -614,11 +784,32 @@ export const firebaseRepo = {
       previewStore.mutate((draft) => {
         draft.enquiries = draft.enquiries.filter((e) => e.id !== id);
       });
+      void adminLogs.append("ENQUIRY_DELETED", `Deleted enquiry ${id}`);
       return;
     }
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
     await deleteDoc(doc(db, ENQUIRIES_COL, id));
+    void adminLogs.append("ENQUIRY_DELETED", `Deleted enquiry ${id}`);
+  },
+
+  async deleteAllEnquiries(): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.enquiries = [];
+      });
+      void adminLogs.append("ENQUIRIES_CLEARED", "Deleted all enquiries");
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+    const snap = await getDocs(collection(db, ENQUIRIES_COL));
+    await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, ENQUIRIES_COL, d.id))));
+    void adminLogs.append(
+      "ENQUIRIES_CLEARED",
+      `Deleted all enquiries (${snap.size} records)`
+    );
   },
 
   async saveSettings(settings: SiteSettings): Promise<void> {
@@ -626,6 +817,10 @@ export const firebaseRepo = {
       previewStore.mutate((draft) => {
         draft.settings = { ...settings };
       });
+      void adminLogs.append(
+        "SETTINGS_UPDATED",
+        `Hero slides: ${settings.hero_images?.length ?? 0}, delay: ${(settings.hero_slide_delay_ms ?? 4800) / 1000}s`
+      );
       return;
     }
 
@@ -643,11 +838,56 @@ export const firebaseRepo = {
         officeAddress: settings.office_address,
         heroImages: settings.hero_images,
         heroSlideDelayMs: settings.hero_slide_delay_ms ?? 4800,
+        gscSiteUrl: settings.gsc_site_url ?? "",
         logoUrl: settings.logo_url,
         updatedAt: serverTimestamp(),
         updated_at: new Date().toISOString(),
       },
       { merge: true }
     );
+    await adminLogs.append(
+      "SETTINGS_UPDATED",
+      `Hero slides: ${settings.hero_images?.length ?? 0}, delay: ${(settings.hero_slide_delay_ms ?? 4800) / 1000}s`
+    );
+  },
+
+  async clearAllStorage(): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.properties = [];
+        draft.reels = [];
+        draft.enquiries = [];
+        draft.settings = {
+          ...DEFAULT_SITE_SETTINGS,
+          hero_images: ["/images/hero-villa.jpg"],
+        };
+      });
+      await adminLogs.clearAll();
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const collectionsToWipe = [
+      "media_library",
+      PROPERTIES_COL,
+      REELS_COL,
+      ENQUIRIES_COL,
+      "site_analytics",
+      "activity_logs",
+    ];
+
+    for (const colName of collectionsToWipe) {
+      const snap = await getDocs(collection(db, colName)).catch(() => null);
+      if (snap && !snap.empty) {
+        await Promise.all(
+          snap.docs.map((d) => deleteDoc(doc(db, colName, d.id)))
+        );
+      }
+    }
+
+    await deleteDoc(doc(db, SETTINGS_COL, "global")).catch(() => null);
+    await adminLogs.clearAll();
   },
 };

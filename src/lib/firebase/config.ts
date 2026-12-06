@@ -19,14 +19,20 @@ import {
   getStorage,
   type FirebaseStorage,
 } from "firebase/storage";
+import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported,
+  type Analytics,
+} from "firebase/analytics";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 export const isFirebaseConfigured = Boolean(
@@ -88,4 +94,23 @@ export function getFirebaseServices(): {
   }
 
   return { app, auth, db, storage, configured: true };
+}
+
+let analyticsInstance: Analytics | null = null;
+
+export async function initFirebaseAnalytics(): Promise<Analytics | null> {
+  if (typeof window === "undefined" || !isFirebaseConfigured) return null;
+  if (!firebaseConfig.measurementId) return null;
+  if (analyticsInstance) return analyticsInstance;
+
+  try {
+    const supported = await isAnalyticsSupported();
+    if (!supported) return null;
+    const { app: firebaseApp } = getFirebaseServices();
+    if (!firebaseApp) return null;
+    analyticsInstance = getAnalytics(firebaseApp);
+    return analyticsInstance;
+  } catch {
+    return null;
+  }
 }

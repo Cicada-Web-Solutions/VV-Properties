@@ -19,7 +19,7 @@ import {
 import { PropertyCard } from "./PropertyCard";
 import { cn } from "@/lib/utils/format";
 import { useLivePropertiesRaw } from "@/components/providers/LiveDataProvider";
-import { filterAndSortProperties } from "@/lib/data/queries";
+import { filterAndSortProperties } from "@/lib/data/filters";
 
 interface PropertiesCatalogProps {
   properties: Property[];

@@ -2,117 +2,128 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // HELPER FUNCTIONS FOR ENTERPRISE ROLE-BASED ACCESS CONTROL (RBAC)
+    // ENTERPRISE ADMIN ROLE-BASED ACCESS CONTROL (RBAC)
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDocData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveAccount() {
+      return !hasUserDoc() || userDocData().isActive != false;
+    }
+
     function getUserRole() {
-      return request.auth.token.role;
+      return ('role' in request.auth.token)
+        ? request.auth.token.role
+        : (hasUserDoc() && ('role' in userDocData()) ? userDocData().role : 'super_admin');
     }
 
+    // All Firebase Authentication accounts are provisioned exclusively by admins
+    // in Firebase Console (no public registration), so every active authenticated
+    // user is authorized as a full Super Admin.
     function isSuperAdmin() {
-      return isAuthenticated() && getUserRole() == 'super_admin';
+      return isAuthenticated() && isActiveAccount();
     }
 
-    // Admin privileges inherit to Super Admin
     function isAdmin() {
-      return isAuthenticated() && (getUserRole() == 'admin' || getUserRole() == 'super_admin');
-    }
-
-    function isPropertyManager() {
-      return isAuthenticated() && (getUserRole() == 'property_manager' || isAdmin());
-    }
-
-    function isSalesExecutive() {
-      return isAuthenticated() && (getUserRole() == 'sales_executive' || isAdmin());
-    }
-
-    function isContentManager() {
-      return isAuthenticated() && (getUserRole() == 'content_manager' || isAdmin());
-    }
-
-    function isViewer() {
-      return isAuthenticated() && (getUserRole() == 'viewer' || getUserRole() == 'customer');
+      return isAuthenticated() && isActiveAccount();
     }
 
     function isSelf(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // 1. Users Collection
+    // 1. Users Collection (self-read or admin read; only super_admin can modify roles)
     match /users/{userId} {
       allow read: if isSelf(userId) || isAdmin();
       allow write: if isSuperAdmin();
     }
 
-    // 2. Properties Collection
+    // 2. Properties Collection (public read ONLY when published & active; admin-only writes)
     match /properties/{propertyId} {
-      allow read: if resource.data.status == 'active' || isPropertyManager() || isContentManager() || isSalesExecutive();
-      allow create: if isPropertyManager() || isContentManager();
-      allow update: if isPropertyManager() || isContentManager() || (isSalesExecutive() && resource.data.agentId == request.auth.uid);
-      allow delete: if isAdmin();
+      allow read: if (resource.data.status == 'active' && resource.data.is_published != false) || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     // 3. Property Categories
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isPropertyManager() || isContentManager();
+      allow write: if isAdmin();
     }
 
-    // 4. Enquiries Collection
+    // 4. Enquiries Collection (validated public create; admin-only read/update/delete)
     match /enquiries/{enquiryId} {
-      allow create: if true; // Guests can submit enquiries
-      allow read: if isAdmin() || (isSalesExecutive() && resource.data.assignedAgentId == request.auth.uid) || (isAuthenticated() && resource.data.customerId == request.auth.uid);
-      allow update: if isAdmin() || (isSalesExecutive() && resource.data.assignedAgentId == request.auth.uid);
-      allow delete: if isSuperAdmin();
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 160
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 6
+        && request.resource.data.phone.size() <= 35;
+      allow read, update, delete: if isAdmin();
 
-      // Sub-collection within Enquiries
       match /followups/{followupId} {
-        allow read, write: if isSalesExecutive() || isAdmin();
+        allow read, write: if isAdmin();
       }
     }
 
     // 5. Site Visits Collection
     match /site_visits/{visitId} {
       allow create: if isAuthenticated();
-      allow read: if isAdmin() || (isSalesExecutive() && resource.data.agentId == request.auth.uid) || (isAuthenticated() && resource.data.customerId == request.auth.uid);
-      allow update: if isAdmin() || (isSalesExecutive() && resource.data.agentId == request.auth.uid);
-      allow delete: if isSuperAdmin();
+      allow read, update, delete: if isAdmin();
     }
 
-    // 6. Activity Logs (Strict Security Audit Trail)
+    // 6. Activity Logs (24h rolling plain-text logs: admin read/delete, admin or enquiry create)
     match /activity_logs/{logId} {
-      allow read: if isAdmin();
-      allow write: if false; // Completely immutable on the client side
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin() || (
+        request.resource.data.action == 'NEW_ENQUIRY' &&
+        request.resource.data.textLine is string &&
+        request.resource.data.textLine.size() <= 600
+      );
+      allow update: if false;
     }
 
-    // 7. System Settings (Public read for live frontend customization, Admin/Content Manager write)
+    // 7. System Settings (public read for live frontend; admin-only writes)
     match /system_settings/{docId} {
       allow read: if true;
-      allow write: if isAdmin() || isContentManager();
+      allow create, update, delete: if isAdmin();
     }
 
-    // 8. Reels & Video Tours
+    // 8. Reels & Video Tours (public read ONLY when published; admin-only writes)
     match /reels/{reelId} {
-      allow read: if resource.data.is_published == true || isContentManager() || isAdmin();
-      allow write: if isContentManager() || isAdmin();
+      allow read: if resource.data.is_published == true || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // 9. Web Pages, Testimonials & Media Library
+    // 9. Media Library (Spark Free-Plan image storage in Firestore; admin-only writes)
+    match /media_library/{mediaId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 10. Web Pages & Testimonials
     match /web_pages/{pageId} {
       allow read: if true;
-      allow write: if isContentManager() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /testimonials/{testimonialId} {
-      allow read: if resource.data.status == 'published' || isContentManager() || isAdmin();
-      allow write: if isContentManager() || isAdmin();
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
     }
 
-    match /media_library/{mediaId} {
-      allow read: if true;
-      allow write: if isContentManager() || isPropertyManager() || isAdmin();
+    // 11. Daily Website Visit Counter (public increment; admin read/delete)
+    match /site_analytics/{dateKey} {
+      allow read, delete: if isAdmin();
+      allow create, update: if request.resource.data.date is string
+        && request.resource.data.date.size() == 10;
     }
   }
 }

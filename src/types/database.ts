@@ -113,6 +113,7 @@ export interface SiteSettings {
   google_business_url: string;
   google_place_id: string;
   google_maps_embed_url: string;
+  gsc_site_url?: string;
   instagram_url: string;
   instagram_handle: string;
   facebook_url: string;

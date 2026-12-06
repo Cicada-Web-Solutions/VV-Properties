@@ -76,17 +76,13 @@ export function PropertyEditorModal({
   const [approvalDetails, setApprovalDetails] = useState(
     property?.approval_details ?? ""
   );
-  const [mapUrl, setMapUrl] = useState(property?.map_url ?? "");
-  const [latitude, setLatitude] = useState(
-    property?.latitude !== null && property?.latitude !== undefined
-      ? String(property.latitude)
-      : ""
+  const [coverImageUrl, setCoverImageUrl] = useState(
+    property?.cover_image_url ||
+      property?.images?.find((img) => img.is_cover)?.image_url ||
+      property?.images?.[0]?.image_url ||
+      ""
   );
-  const [longitude, setLongitude] = useState(
-    property?.longitude !== null && property?.longitude !== undefined
-      ? String(property.longitude)
-      : ""
-  );
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   const initialGallery: GalleryDraft[] =
     property?.images && property.images.length > 0
@@ -110,6 +106,38 @@ export function PropertyEditorModal({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    setError(null);
+    try {
+      const result = await uploadMediaAsset(file, property?.id || "cover");
+      setCoverImageUrl(result.url);
+      setGallery((prev) => {
+        const cleaned = prev.map((g) => ({ ...g, is_cover: false }));
+        const existingIdx = cleaned.findIndex((g) => g.image_url === result.url);
+        if (existingIdx >= 0) {
+          cleaned[existingIdx].is_cover = true;
+          return cleaned;
+        }
+        return [
+          {
+            image_url: result.url,
+            alt_text: title || file.name,
+            is_cover: true,
+          },
+          ...cleaned,
+        ];
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cover upload failed.");
+    } finally {
+      setUploadingCover(false);
+      e.target.value = "";
+    }
+  };
 
   const handleUploadFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -151,7 +179,12 @@ export function PropertyEditorModal({
 
   const setCoverIndex = (idx: number) => {
     setGallery((prev) =>
-      prev.map((img, i) => ({ ...img, is_cover: i === idx }))
+      prev.map((img, i) => {
+        if (i === idx) {
+          setCoverImageUrl(img.image_url);
+        }
+        return { ...img, is_cover: i === idx };
+      })
     );
   };
 
@@ -160,6 +193,9 @@ export function PropertyEditorModal({
       const next = prev.filter((_, i) => i !== idx);
       if (next.length > 0 && !next.some((img) => img.is_cover)) {
         next[0].is_cover = true;
+        setCoverImageUrl(next[0].image_url);
+      } else if (next.length === 0) {
+        setCoverImageUrl("");
       }
       return next;
     });
@@ -170,9 +206,27 @@ export function PropertyEditorModal({
     setSaving(true);
     setError(null);
 
+    const trimmedCover = coverImageUrl.trim();
+    let finalGallery = [...gallery];
+    if (trimmedCover) {
+      const matchIdx = finalGallery.findIndex((g) => g.image_url === trimmedCover);
+      finalGallery = finalGallery.map((g, i) => ({
+        ...g,
+        is_cover: i === matchIdx,
+      }));
+      if (matchIdx < 0) {
+        finalGallery.unshift({
+          image_url: trimmedCover,
+          alt_text: title.trim() || "Cover photo",
+          is_cover: true,
+        });
+      }
+    }
+
     const coverUrl =
-      gallery.find((g) => g.is_cover)?.image_url ??
-      gallery[0]?.image_url ??
+      trimmedCover ||
+      finalGallery.find((g) => g.is_cover)?.image_url ||
+      finalGallery[0]?.image_url ||
       null;
 
     const payload = {
@@ -201,11 +255,11 @@ export function PropertyEditorModal({
         .map((s) => s.trim())
         .filter(Boolean),
       approval_details: approvalDetails.trim() || null,
-      map_url: mapUrl.trim() || null,
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
+      map_url: null,
+      latitude: null,
+      longitude: null,
       cover_image_url: coverUrl,
-      galleryImages: gallery,
+      galleryImages: finalGallery,
     };
 
     try {
@@ -460,57 +514,67 @@ export function PropertyEditorModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Approval Details (optional)
-              </label>
-              <input
-                value={approvalDetails}
-                onChange={(e) => setApprovalDetails(e.target.value)}
-                placeholder="Leave blank if not applicable"
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Google Maps URL
-              </label>
-              <input
-                value={mapUrl}
-                onChange={(e) => setMapUrl(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Lat
-                </label>
-                <input
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Lng
-                </label>
-                <input
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-            </div>
+          <div>
+            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+              Approval Details (optional)
+            </label>
+            <input
+              value={approvalDetails}
+              onChange={(e) => setApprovalDetails(e.target.value)}
+              placeholder="DTCP Approved / LPA Approved / Leave blank if not applicable"
+              className={inputCls}
+            />
           </div>
 
-          {/* Multi-Image Upload & Cover Selector */}
-          <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
-                Property Images
+          {/* Property Images: Dedicated Cover Image + Additional Gallery */}
+          <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-4">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-[#111111]">
+              Property Images
+            </span>
+
+            {/* Cover Image Option */}
+            <div className="rounded-xl bg-[#F4F7FA] border border-[#E2E8F0] p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#111111]">
+                  Cover Image (Used on Property Card &amp; Main Preview)
+                </span>
+                <label className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-3.5 py-1.5 text-xs font-medium cursor-pointer hover:bg-[#0284C7] transition-colors">
+                  {uploadingCover ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  <span>Upload Cover Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadCover}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                {coverImageUrl && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={coverImageUrl}
+                    alt="Cover preview"
+                    className="h-20 w-28 rounded-lg object-cover border border-[#E2E8F0] bg-white shrink-0"
+                  />
+                )}
+                <input
+                  value={coverImageUrl}
+                  onChange={(e) => setCoverImageUrl(e.target.value)}
+                  placeholder="Cover image URL or upload cover photo above..."
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-medium text-[#737373]">
+                Additional Gallery Photos
               </span>
               <label className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-4 py-1.5 text-xs font-medium cursor-pointer hover:bg-[#0284C7] hover:text-white transition-colors">
                 {uploading ? (
@@ -518,7 +582,7 @@ export function PropertyEditorModal({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                <span>Upload Photos</span>
+                <span>Upload Gallery Photos</span>
                 <input
                   type="file"
                   accept="image/*"

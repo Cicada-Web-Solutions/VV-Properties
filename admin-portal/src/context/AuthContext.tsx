@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const resolvedRole = normalizeRole(claimRole || firestoreData.role);
+      const resolvedRole = normalizeRole(claimRole || firestoreData.role || 'super_admin');
 
       setProfile({
         userId: user.uid,

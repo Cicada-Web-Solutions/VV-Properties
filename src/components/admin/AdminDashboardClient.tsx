@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -8,14 +8,23 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  Clock,
+  Database,
+  Download,
   ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
   Film,
+  HardDrive,
+  Images,
   LayoutDashboard,
   Loader2,
   LogOut,
   MessageSquare,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Settings,
   Trash2,
@@ -25,6 +34,15 @@ import { signOutAdmin } from "@/lib/firebase/auth";
 import { firebaseRepo } from "@/lib/firebase/repository";
 import { previewStore } from "@/lib/firebase/previewStore";
 import { uploadMediaAsset } from "@/lib/firebase/storage";
+import { downloadTextFile } from "@/lib/firebase/logs";
+import {
+  deleteMediaLibraryItem,
+  fetchMediaAndStorageStats,
+  formatStorageBytes,
+  SPARK_FIRESTORE_QUOTA_BYTES,
+  type MediaLibraryItem,
+  type StorageUsageStats,
+} from "@/lib/firebase/mediaLibrary";
 import {
   ENQUIRY_STATUSES,
   type Enquiry,
@@ -36,28 +54,58 @@ import {
 import { cn, formatPropertyPrice } from "@/lib/utils/format";
 import { PropertyEditorModal } from "./PropertyEditorModal";
 import { ReelEditorModal } from "./ReelEditorModal";
+import { VisitsChartCard } from "./VisitsChartCard";
+import { AdminSettingsTab } from "./AdminSettingsTab";
+import { AdminLogsTab } from "./AdminLogsTab";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
   mode: "live" | "preview";
+  initialPermissionDenied?: boolean;
   initialProperties: Property[];
   initialReels: Reel[];
   initialEnquiries: Enquiry[];
   initialSettings: SiteSettings;
 }
 
-type AdminTab = "overview" | "properties" | "reels" | "enquiries" | "settings";
+type AdminTab =
+  | "overview"
+  | "hero"
+  | "properties"
+  | "reels"
+  | "enquiries"
+  | "logs"
+  | "settings";
 
 export function AdminDashboardClient({
   adminEmail,
   mode,
+  initialPermissionDenied = false,
   initialProperties,
   initialReels,
   initialEnquiries,
   initialSettings,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<AdminTab>("overview");
+  const [tab, setTab] = useState<AdminTab>(() => {
+    if (typeof window === "undefined") return "overview";
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (
+      param === "overview" ||
+      param === "hero" ||
+      param === "properties" ||
+      param === "reels" ||
+      param === "enquiries" ||
+      param === "logs" ||
+      param === "settings"
+    ) {
+      return param;
+    }
+    return "overview";
+  });
+  const [permissionDenied, setPermissionDenied] = useState(
+    initialPermissionDenied
+  );
   const [properties, setProperties] = useState<Property[]>(initialProperties);
   const [reels, setReels] = useState<Reel[]>(initialReels);
   const [enquiries, setEnquiries] = useState<Enquiry[]>(initialEnquiries);
@@ -69,15 +117,78 @@ export function AdminDashboardClient({
   const [editingReel, setEditingReel] = useState<Reel | null | undefined>(undefined);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsStatus, setSettingsStatus] = useState<string | null>(null);
+  const [uploadingSlideIdx, setUploadingSlideIdx] = useState<number | "bulk" | null>(
+    null
+  );
+  const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [mediaItems, setMediaItems] = useState<MediaLibraryItem[]>([]);
+  const [storageStats, setStorageStats] = useState<StorageUsageStats>({
+    usedBytes: 0,
+    quotaBytes: SPARK_FIRESTORE_QUOTA_BYTES,
+    availableBytes: SPARK_FIRESTORE_QUOTA_BYTES,
+    percentUsed: 0,
+    mediaBytes: 0,
+    mediaCount: 0,
+    dataBytes: 0,
+    dataDocCount: 0,
+  });
+  const [refreshingStorage, setRefreshingStorage] = useState(false);
+  const [clearingStorage, setClearingStorage] = useState(false);
+
+  const loadStorageUsage = useCallback(async () => {
+    setRefreshingStorage(true);
+    try {
+      const res = await fetchMediaAndStorageStats();
+      setMediaItems(res.mediaItems);
+      setStorageStats(res.stats);
+    } finally {
+      setRefreshingStorage(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchMediaAndStorageStats().then((res) => {
+      if (!active) return;
+      setMediaItems(res.mediaItems);
+      setStorageStats(res.stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const refreshData = async () => {
-    const data = await firebaseRepo.fetchAllAdminData();
+    const [data, storageRes] = await Promise.all([
+      firebaseRepo.fetchAllAdminData(),
+      fetchMediaAndStorageStats(),
+    ]);
     setProperties(data.properties);
     setReels(data.reels);
     setEnquiries(data.enquiries);
     setSettings(data.settings);
-    router.refresh();
+    setPermissionDenied(Boolean(data.permissionDenied));
+    setMediaItems(storageRes.mediaItems);
+    setStorageStats(storageRes.stats);
+  };
+
+  const handleClearAllStorage = async () => {
+    if (
+      !confirm(
+        "WARNING: This will erase ALL stored data — uploaded media library photos, properties, reels, enquiries, analytics visits, activity logs, and custom site settings. Continue?"
+      )
+    ) {
+      return;
+    }
+    setClearingStorage(true);
+    try {
+      await firebaseRepo.clearAllStorage();
+      await refreshData();
+      setSettingsStatus("All storage and database collections were erased.");
+    } finally {
+      setClearingStorage(false);
+    }
   };
 
   const handleResetPreviewData = async () => {
@@ -89,7 +200,6 @@ export function AdminDashboardClient({
   const handleLogout = async () => {
     await signOutAdmin();
     router.push("/admin/login");
-    router.refresh();
   };
 
   const deleteProperty = async (id: string) => {
@@ -100,6 +210,26 @@ export function AdminDashboardClient({
       await refreshData();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const togglePropertyPublished = async (p: Property) => {
+    setBusyId(p.id);
+    try {
+      await firebaseRepo.setPropertyPublished(p.id, !p.is_published);
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSeedDatabase = async () => {
+    setSeeding(true);
+    try {
+      await firebaseRepo.seedInitialData();
+      await refreshData();
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -139,6 +269,83 @@ export function AdminDashboardClient({
     }
   };
 
+  const deleteAllEnquiries = async () => {
+    if (
+      !confirm(
+        `Delete all ${enquiries.length} enquiries permanently? Consider exporting first.`
+      )
+    )
+      return;
+    setBusyId("all-enquiries");
+    try {
+      await firebaseRepo.deleteAllEnquiries();
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const exportEnquiriesTxt = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const lines = enquiries.map((e, i) =>
+      [
+        `#${i + 1} | ${e.created_at} | Status: ${e.status}`,
+        `Name: ${e.name} | Phone: ${e.phone}${e.email ? ` | Email: ${e.email}` : ""}`,
+        `Property: ${e.property_title || "-"} | Type: ${e.interested_property_type || "-"} | Location: ${e.preferred_location || "-"} | Budget: ${e.budget_range || "-"}`,
+        `Message: ${e.message || "-"}`,
+        e.internal_notes ? `Internal Notes: ${e.internal_notes}` : null,
+        "------------------------------------------------------------------------",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    );
+    const header = `V.V PROPERTIES — ENQUIRIES EXPORT (${enquiries.length} records)\nExported: ${new Date().toISOString()}\n========================================================================\n\n`;
+    downloadTextFile(`vv-properties-enquiries-${dateStamp}.txt`, header + lines.join("\n"));
+  };
+
+  const exportEnquiriesCsv = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const esc = (v: unknown) =>
+      `"${String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+    const rows = [
+      [
+        "Date",
+        "Name",
+        "Phone",
+        "Email",
+        "Status",
+        "Property",
+        "Type",
+        "Location",
+        "Budget",
+        "Message",
+        "Notes",
+        "Source Page",
+      ].join(","),
+      ...enquiries.map((e) =>
+        [
+          esc(e.created_at),
+          esc(e.name),
+          esc(e.phone),
+          esc(e.email),
+          esc(e.status),
+          esc(e.property_title),
+          esc(e.interested_property_type),
+          esc(e.preferred_location),
+          esc(e.budget_range),
+          esc(e.message),
+          esc(e.internal_notes),
+          esc(e.source_page),
+        ].join(",")
+      ),
+    ];
+    downloadTextFile(
+      `vv-properties-enquiries-${dateStamp}.csv`,
+      rows.join("\n"),
+      "text/csv;charset=utf-8"
+    );
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
@@ -150,7 +357,6 @@ export function AdminDashboardClient({
           ? "Settings saved to Firebase Firestore and synced live."
           : "Settings saved in Preview Mode and synced to your live frontend."
       );
-      router.refresh();
     } catch (err) {
       setSettingsStatus(
         err instanceof Error ? err.message : "Failed to save settings."
@@ -164,6 +370,7 @@ export function AdminDashboardClient({
     try {
       const uploaded = await uploadMediaAsset(file, "brand-assets");
       setSettings((prev) => ({ ...prev, logo_url: uploaded.url }));
+      await loadStorageUsage();
     } catch (err) {
       setSettingsStatus(
         err instanceof Error ? err.message : "Logo upload failed."
@@ -187,6 +394,8 @@ export function AdminDashboardClient({
       : HERO_DEFAULTS;
 
   const handleHeroImageUpload = async (index: number, file: File) => {
+    setUploadingSlideIdx(index);
+    setSettingsStatus(null);
     try {
       const uploaded = await uploadMediaAsset(file, "brand-assets");
       setSettings((prev) => {
@@ -197,10 +406,96 @@ export function AdminDashboardClient({
         base[index] = uploaded.url;
         return { ...prev, hero_images: base.slice(0, 7) };
       });
+      await loadStorageUsage();
+      setSettingsStatus(
+        `Uploaded "${file.name}" into Firebase and assigned to Slide #${index + 1}. Click "Save Hero Carousel" to publish.`
+      );
     } catch (err) {
       setSettingsStatus(
         err instanceof Error ? err.message : "Hero image upload failed."
       );
+    } finally {
+      setUploadingSlideIdx(null);
+    }
+  };
+
+  const handleBulkHeroUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+
+    setUploadingSlideIdx("bulk");
+    setSettingsStatus(null);
+    try {
+      const toUpload = Array.from(files);
+      const uploadedUrls: string[] = [];
+      for (const file of toUpload) {
+        const uploaded = await uploadMediaAsset(file, "brand-assets");
+        uploadedUrls.push(uploaded.url);
+      }
+
+      let addedCount = 0;
+      setSettings((prev) => {
+        const base =
+          prev.hero_images && prev.hero_images.length > 0
+            ? [...prev.hero_images]
+            : [...HERO_DEFAULTS];
+        const next = [...base];
+        for (const url of uploadedUrls) {
+          if (next.length < 7) {
+            next.push(url);
+            addedCount++;
+          }
+        }
+        return { ...prev, hero_images: next.slice(0, 7) };
+      });
+
+      await loadStorageUsage();
+      setSettingsStatus(
+        addedCount > 0
+          ? `Uploaded ${uploadedUrls.length} photo(s) to Firebase and added ${addedCount} to the carousel. Click "Save Hero Carousel" to apply.`
+          : `Uploaded ${uploadedUrls.length} photo(s) to Firebase Media Library below. Use "Use in Carousel" or remove a slide if all 7 slots are full.`
+      );
+    } catch (err) {
+      setSettingsStatus(
+        err instanceof Error ? err.message : "Hero image upload failed."
+      );
+    } finally {
+      setUploadingSlideIdx(null);
+    }
+  };
+
+  const appendMediaToHero = (url: string) => {
+    if (currentHeroSlides.length >= 7) {
+      setSettingsStatus(
+        "Hero carousel has 7 slides (max). Remove a slide first before adding another."
+      );
+      return;
+    }
+    setSettings((prev) => {
+      const base =
+        prev.hero_images && prev.hero_images.length > 0
+          ? [...prev.hero_images]
+          : [...HERO_DEFAULTS];
+      return { ...prev, hero_images: [...base, url].slice(0, 7) };
+    });
+    setSettingsStatus(
+      'Added photo to Hero Carousel. Click "Save Hero Carousel" to publish.'
+    );
+  };
+
+  const handleDeleteMediaItem = async (item: MediaLibraryItem) => {
+    if (
+      !confirm(
+        `Delete "${item.fileName}" permanently from Firebase? Any slide or property referencing it will lose the image.`
+      )
+    )
+      return;
+    setBusyId(item.id);
+    try {
+      await deleteMediaLibraryItem(item.id);
+      await loadStorageUsage();
+      setSettingsStatus(`Deleted "${item.fileName}" from Firebase storage.`);
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -266,10 +561,12 @@ export function AdminDashboardClient({
 
   const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "hero", label: "Hero Carousel", icon: Images },
     { id: "properties", label: "Properties", icon: Building2 },
     { id: "reels", label: "Reels & Tours", icon: Film },
     { id: "enquiries", label: "Enquiries", icon: MessageSquare },
-    { id: "settings", label: "Site Settings", icon: Settings },
+    { id: "logs", label: "Logs", icon: FileText },
+    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   return (
@@ -365,6 +662,30 @@ export function AdminDashboardClient({
 
       {/* Main Content */}
       <div className="flex-1 p-5 sm:p-8 lg:p-10 max-w-7xl">
+        {permissionDenied && mode === "live" && (
+          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold">
+                Firestore Security Rules Needed in Firebase Console
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                You are signed in as <strong>{adminEmail}</strong>, but Cloud
+                Firestore is still using Production mode&apos;s locked default
+                rules. Paste <code>admin-portal/backend/firestore.rules</code>{" "}
+                into Firebase Console → Firestore Database → Rules and click{" "}
+                <strong>Publish</strong>, then retry sync.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={refreshData}
+              className="rounded-full bg-[#090D12] text-white px-4 py-2 text-xs font-medium hover:bg-[#0284C7] transition-colors"
+            >
+              Retry Live Sync
+            </button>
+          </div>
+        )}
+
         {/* OVERVIEW */}
         {tab === "overview" && (
           <div className="space-y-8">
@@ -378,24 +699,25 @@ export function AdminDashboardClient({
                   settings.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("properties");
-                  setEditingProperty(null);
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add Property</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab("properties");
+                    setEditingProperty(null);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Properties</span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {[
                 { label: "Total Properties", val: stats.total },
                 { label: "Available", val: stats.available },
-                { label: "Booked", val: stats.booked },
                 { label: "Sold", val: stats.sold },
                 { label: "Featured", val: stats.featured },
                 { label: "Total Enquiries", val: stats.enquiries },
@@ -413,6 +735,86 @@ export function AdminDashboardClient({
                 </div>
               ))}
             </div>
+
+            {/* Storage */}
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <HardDrive className="h-5 w-5" />
+                  </div>
+                  <h2 className="text-base font-semibold text-[#111111]">
+                    Storage
+                  </h2>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadStorageUsage}
+                    disabled={refreshingStorage || clearingStorage}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${refreshingStorage ? "animate-spin" : ""}`}
+                    />
+                    <span>Recalculate</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearAllStorage}
+                    disabled={clearingStorage}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+                  >
+                    {clearingStorage ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Clear Everything</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium mb-2">
+                  <span className="text-[#111111]">
+                    <strong>{formatStorageBytes(storageStats.usedBytes)}</strong>{" "}
+                    used ({storageStats.percentUsed.toFixed(2)}%)
+                  </span>
+                  <span className="text-[#0284C7]">
+                    <strong>
+                      {formatStorageBytes(storageStats.availableBytes)}
+                    </strong>{" "}
+                    available of{" "}
+                    {formatStorageBytes(storageStats.quotaBytes)}
+                  </span>
+                </div>
+
+                <div className="h-3.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden border border-[#E2E8F0]">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-500",
+                      storageStats.percentUsed > 90
+                        ? "bg-red-500"
+                        : storageStats.percentUsed > 70
+                        ? "bg-amber-500"
+                        : "bg-[#38BDF8]"
+                    )}
+                    style={{
+                      width: `${
+                        storageStats.usedBytes > 0
+                          ? Math.min(100, Math.max(1.5, storageStats.percentUsed))
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Website Visits & Google Search Console Analytics */}
+            <VisitsChartCard gscSiteUrl={settings.gsc_site_url} />
 
             {/* Recent Enquiries */}
             <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6">
@@ -467,53 +869,122 @@ export function AdminDashboardClient({
                   {properties.length} properties in database
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditingProperty(null)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                <span>New Property</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {mode === "live" && properties.length === 0 && (
+                  <button
+                    type="button"
+                    disabled={seeding}
+                    onClick={handleSeedDatabase}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#0284C7] bg-white text-[#0284C7] px-5 py-2.5 text-sm font-medium hover:bg-[#E0F2FE] transition-colors disabled:opacity-50"
+                  >
+                    {seeding ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Database className="h-4 w-4" />
+                    )}
+                    <span>Seed Starter Listings</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditingProperty(null)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>New Property</span>
+                </button>
+              </div>
             </div>
 
-            <div className="rounded-2xl bg-white border border-[#E2E8F0] overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F4F7FA] border-b border-[#E2E8F0] text-xs uppercase tracking-wider text-[#737373]">
-                  <tr>
-                    <th className="p-4">Property</th>
-                    <th className="p-4">Type</th>
-                    <th className="p-4">Price</th>
-                    <th className="p-4">Status</th>
-                    <th className="p-4">Visibility</th>
-                    <th className="p-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {properties.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F4F7FA]/50">
-                      <td className="p-4">
-                        <p className="font-medium text-[#111111]">{p.title}</p>
-                        <p className="text-xs text-[#737373]">{p.location}</p>
-                      </td>
-                      <td className="p-4">{p.property_type}</td>
-                      <td className="p-4 font-medium">
-                        {formatPropertyPrice(p)}
-                      </td>
-                      <td className="p-4">
-                        <span className="rounded-full bg-[#E0F2FE] text-[#0284C7] px-2.5 py-1 text-xs font-medium">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {properties.map((p) => {
+                const cover =
+                  p.cover_image_url ||
+                  p.images?.[0]?.image_url ||
+                  "/images/villa-duplex.jpg";
+                return (
+                  <div
+                    key={p.id}
+                    className="group rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden flex flex-col shadow-xs hover:border-[#38BDF8] transition-colors"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F7FA]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cover}
+                        alt={p.title}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                        <span className="rounded-full bg-[#090D12]/80 backdrop-blur-xs text-white px-2.5 py-0.5 text-[11px] font-medium">
                           {p.availability_status}
                         </span>
-                      </td>
-                      <td className="p-4 text-xs">
-                        {p.is_published ? "Published" : "Draft"}{" "}
-                        {p.is_featured ? "· Featured" : ""}
-                      </td>
-                      <td className="p-4 text-right whitespace-nowrap">
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-[11px] font-medium border",
+                            p.is_published
+                              ? "bg-emerald-50/95 text-emerald-700 border-emerald-200"
+                              : "bg-amber-50/95 text-amber-700 border-amber-200"
+                          )}
+                        >
+                          {p.is_published ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                      {p.is_featured && (
+                        <span className="absolute top-3 right-3 rounded-full bg-[#38BDF8] text-[#090D12] px-2.5 py-0.5 text-[11px] font-semibold">
+                          Featured
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#737373]">
+                          <span className="font-medium text-[#0284C7]">
+                            {p.property_type}
+                          </span>
+                          <span className="truncate">{p.location}</span>
+                        </div>
+                        <h3 className="text-base font-semibold text-[#111111] line-clamp-2">
+                          {p.title}
+                        </h3>
+                        <p className="text-lg font-bold text-[#090D12]">
+                          {formatPropertyPrice(p)}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#E2E8F0]">
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => togglePropertyPublished(p)}
+                          title={
+                            p.is_published
+                              ? "Unpublish from public site"
+                              : "Publish to public site"
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                            p.is_published
+                              ? "border-amber-200 text-amber-700 hover:bg-amber-50"
+                              : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                          )}
+                        >
+                          {p.is_published ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>Unpublish</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Publish</span>
+                            </>
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={() => setEditingProperty(p)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium mr-2 hover:border-[#38BDF8]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium hover:border-[#38BDF8]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Edit</span>
@@ -522,26 +993,23 @@ export function AdminDashboardClient({
                           type="button"
                           disabled={busyId === p.id}
                           onClick={() => deleteProperty(p.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 text-red-600 px-3 py-1.5 text-xs font-medium hover:bg-red-50"
+                          aria-label={`Delete ${p.title}`}
+                          className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {properties.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="p-8 text-center text-[#737373]"
-                      >
-                        No properties yet. Click &ldquo;New Property&rdquo; to
-                        publish your first listing.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {properties.length === 0 && (
+                <div className="col-span-full rounded-2xl bg-white border border-[#E2E8F0] p-10 text-center text-sm text-[#737373]">
+                  No properties yet. Click &ldquo;New Property&rdquo; to publish
+                  your first listing.
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -621,14 +1089,46 @@ export function AdminDashboardClient({
         {/* ENQUIRIES */}
         {tab === "enquiries" && (
           <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-semibold">
-                Enquiry Management
-              </h1>
-              <p className="text-sm text-[#737373]">
-                Track leads, update statuses, and record internal follow-up
-                notes.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-semibold">
+                  Enquiry Management
+                </h1>
+                <p className="text-sm text-[#737373]">
+                  Track leads, update statuses, export records, or clear old
+                  enquiries.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={exportEnquiriesTxt}
+                  disabled={enquiries.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-medium text-[#111111] hover:border-[#38BDF8] transition-colors disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#0284C7]" />
+                  <span>Export (.txt)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportEnquiriesCsv}
+                  disabled={enquiries.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#38BDF8] text-[#090D12] px-4 py-2 text-xs font-medium hover:bg-[#0284C7] hover:text-white transition-colors disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export (.csv)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteAllEnquiries}
+                  disabled={enquiries.length === 0 || busyId === "all-enquiries"}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete All</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-4">
@@ -650,410 +1150,306 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* SITE SETTINGS */}
+        {/* ACTIVITY LOGS (IN-PAGE 24H) */}
+        {tab === "logs" && <AdminLogsTab onCleared={loadStorageUsage} />}
+
+        {/* SETTINGS (ADMIN SETTINGS + SITE SETTINGS) */}
         {tab === "settings" && (
-          <form
-            onSubmit={handleSaveSettings}
-            className="rounded-2xl bg-white border border-[#E2E8F0] p-6 sm:p-8 space-y-5 max-w-3xl"
-          >
-            <div>
-              <h1 className="text-2xl font-semibold">Website Settings</h1>
-              <p className="text-sm text-[#737373]">
-                Configure official contact details, social links, logo, and
-                Google Business Profile links.
-              </p>
+          <AdminSettingsTab
+            adminEmail={adminEmail}
+            settings={settings}
+            setSettings={setSettings}
+            savingSettings={savingSettings}
+            settingsStatus={settingsStatus}
+            onSaveSiteSettings={handleSaveSettings}
+            onUploadLogo={handleLogoUpload}
+          />
+        )}
+
+        {/* HERO CAROUSEL TAB */}
+        {tab === "hero" && (
+          <form onSubmit={handleSaveSettings} className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-semibold">
+                  Hero Section Carousel
+                </h1>
+                <p className="text-sm text-[#737373]">
+                  Configure up to 7 homepage hero images, slide order, and
+                  delay between transitions.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8] bg-[#E0F2FE]/60 px-4 py-2.5 text-sm font-medium text-[#090D12] hover:bg-[#38BDF8] cursor-pointer transition-colors">
+                  {uploadingSlideIdx === "bulk" ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#0284C7]" />
+                  ) : (
+                    <Upload className="h-4 w-4 text-[#0284C7]" />
+                  )}
+                  <span>Upload Photos to Firebase</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleBulkHeroUpload(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={addHeroSlide}
+                  disabled={currentHeroSlides.length >= 7}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Slide ({currentHeroSlides.length}/7)</span>
+                </button>
+              </div>
             </div>
 
             {settingsStatus && (
-              <p className="rounded-xl bg-[#E0F2FE] text-[#0284C7] px-4 py-2.5 text-sm font-medium">
+              <div className="rounded-xl bg-[#E0F2FE] border border-[#38BDF8] px-4 py-3 text-sm text-[#090D12]">
                 {settingsStatus}
-              </p>
+              </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Business Name
-                </label>
-                <input
-                  value={settings.business_name}
-                  onChange={(e) =>
-                    setSettings({ ...settings, business_name: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium uppercase tracking-wider text-[#737373]">
-                    Logo URL
-                  </label>
-                  <label className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] cursor-pointer">
-                    <Upload className="h-3 w-3" />
-                    <span>Upload Logo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleLogoUpload(f);
-                      }}
-                    />
+            {/* Delay */}
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <label
+                    htmlFor="hero-slide-delay"
+                    className="text-sm font-semibold text-[#111111]"
+                  >
+                    Delay
                   </label>
                 </div>
-                <input
-                  value={settings.logo_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, logo_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Phone Number
-                </label>
-                <input
-                  value={settings.phone}
-                  onChange={(e) =>
-                    setSettings({ ...settings, phone: e.target.value })
-                  }
-                  placeholder="+91 XXXXX XXXXX"
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  WhatsApp Number
-                </label>
-                <input
-                  value={settings.whatsapp_number}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      whatsapp_number: e.target.value,
-                    })
-                  }
-                  placeholder="91XXXXXXXXXX"
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Email Address
-                </label>
-                <input
-                  value={settings.email}
-                  onChange={(e) =>
-                    setSettings({ ...settings, email: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Business Hours
-                </label>
-                <input
-                  value={settings.business_hours}
-                  onChange={(e) =>
-                    setSettings({ ...settings, business_hours: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Office Address
-              </label>
-              <input
-                value={settings.office_address}
-                onChange={(e) =>
-                  setSettings({ ...settings, office_address: e.target.value })
-                }
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Google Business Profile URL
-                </label>
-                <input
-                  value={settings.google_business_url}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      google_business_url: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Google Place ID (Live Reviews)
-                </label>
-                <input
-                  value={settings.google_place_id}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      google_place_id: e.target.value,
-                    })
-                  }
-                  placeholder="ChIJ..."
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Google Maps Embed URL
-                </label>
-                <input
-                  value={settings.google_maps_embed_url}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      google_maps_embed_url: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Instagram URL
-                </label>
-                <input
-                  value={settings.instagram_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, instagram_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Instagram Handle
-                </label>
-                <input
-                  value={settings.instagram_handle}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      instagram_handle: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Facebook URL
-                </label>
-                <input
-                  value={settings.facebook_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, facebook_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  YouTube URL
-                </label>
-                <input
-                  value={settings.youtube_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, youtube_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  LinkedIn URL
-                </label>
-                <input
-                  value={settings.linkedin_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, linkedin_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  X (Twitter) URL
-                </label>
-                <input
-                  value={settings.x_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, x_url: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            {/* Hero Carousel (Up to 7 Images, Order & Delay) */}
-            <div className="rounded-2xl border border-[#E2E8F0] p-5 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
-                    Homepage Hero Carousel ({currentHeroSlides.length} / 7 Slides)
-                  </p>
-                  <p className="text-xs text-[#737373] mt-0.5">
-                    Add up to 7 architectural photos, reorder slides with arrows,
-                    upload or paste URLs, and control the auto-advance delay.
-                  </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="hero-slide-delay"
+                    type="number"
+                    min={1}
+                    max={30}
+                    step={0.5}
+                    value={Number(
+                      ((settings.hero_slide_delay_ms ?? 4800) / 1000).toFixed(1)
+                    )}
+                    onChange={(e) => {
+                      const sec = Number(e.target.value);
+                      if (Number.isFinite(sec)) {
+                        setSettings((prev) => ({
+                          ...prev,
+                          hero_slide_delay_ms: Math.round(
+                            Math.min(30, Math.max(1, sec)) * 1000
+                          ),
+                        }));
+                      }
+                    }}
+                    className="w-24 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-sm font-semibold text-[#111111]"
+                  />
+                  <span className="text-xs font-medium text-[#737373]">sec</span>
                 </div>
+              </div>
+            </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-1.5">
-                    <label
-                      htmlFor="hero-slide-delay"
-                      className="text-xs font-medium text-[#737373] whitespace-nowrap"
-                    >
-                      Slide Delay (sec):
-                    </label>
-                    <input
-                      id="hero-slide-delay"
-                      type="number"
-                      min={1.5}
-                      max={20}
-                      step={0.5}
-                      value={Number(
-                        ((settings.hero_slide_delay_ms ?? 4800) / 1000).toFixed(1)
-                      )}
-                      onChange={(e) => {
-                        const sec = Number(e.target.value);
-                        if (Number.isFinite(sec)) {
-                          setSettings((prev) => ({
-                            ...prev,
-                            hero_slide_delay_ms: Math.round(
-                              Math.min(20, Math.max(1.5, sec)) * 1000
-                            ),
-                          }));
-                        }
-                      }}
-                      className="w-16 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-semibold text-[#111111]"
-                    />
+            {/* Slides Grid (1..7) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {currentHeroSlides.map((val, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3 shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center rounded-full bg-[#090D12] text-white px-2.5 py-0.5 text-[11px] font-semibold">
+                      #{idx + 1}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveHeroSlide(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label={`Move slide ${idx + 1} earlier`}
+                        title="Move Earlier"
+                        className="h-7 w-7 rounded-lg border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveHeroSlide(idx, 1)}
+                        disabled={idx === currentHeroSlides.length - 1}
+                        aria-label={`Move slide ${idx + 1} later`}
+                        title="Move Later"
+                        className="h-7 w-7 rounded-lg border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeHeroSlide(idx)}
+                        disabled={currentHeroSlides.length <= 1}
+                        aria-label={`Remove slide ${idx + 1}`}
+                        title="Remove Slide"
+                        className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 disabled:opacity-35"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={addHeroSlide}
-                    disabled={currentHeroSlides.length >= 7}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-4 py-2 text-xs font-medium hover:bg-[#0284C7] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Add Slide ({currentHeroSlides.length}/7)</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {currentHeroSlides.map((val, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FA]/60 p-3 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-full bg-[#090D12] text-white px-2.5 py-0.5 text-[11px] font-semibold">
-                        Order #{idx + 1}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => moveHeroSlide(idx, -1)}
-                          disabled={idx === 0}
-                          aria-label={`Move slide ${idx + 1} earlier`}
-                          title="Move Earlier"
-                          className="h-6 w-6 rounded-md border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
-                        >
-                          <ArrowLeft className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveHeroSlide(idx, 1)}
-                          disabled={idx === currentHeroSlides.length - 1}
-                          aria-label={`Move slide ${idx + 1} later`}
-                          title="Move Later"
-                          className="h-6 w-6 rounded-md border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
-                        >
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeHeroSlide(idx)}
-                          disabled={currentHeroSlides.length <= 1}
-                          aria-label={`Remove slide ${idx + 1}`}
-                          title="Remove Slide"
-                          className="h-6 w-6 rounded-md border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 disabled:opacity-35"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {val && (
+                  <div className="relative h-32 w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F4F7FA]">
+                    {val ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={val}
                         alt={`Hero slide ${idx + 1}`}
-                        className="h-24 w-full rounded-lg object-cover border border-[#E2E8F0] bg-white"
+                        className="h-full w-full object-cover"
                       />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center text-xs text-[#737373]">
+                        No image selected
+                      </div>
                     )}
-
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] cursor-pointer hover:underline">
-                        <Upload className="h-3 w-3" />
-                        <span>Upload Photo</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) handleHeroImageUpload(idx, f);
-                          }}
-                        />
-                      </label>
-                    </div>
-
-                    <input
-                      value={val}
-                      onChange={(e) =>
-                        updateHeroImageUrl(idx, e.target.value)
-                      }
-                      placeholder="/images/hero-villa.jpg"
-                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs"
-                    />
+                    {uploadingSlideIdx === idx && (
+                      <div className="absolute inset-0 bg-[#090D12]/60 flex items-center justify-center text-white text-xs gap-1.5">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Uploading...</span>
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
+
+                  <div className="flex items-center justify-between">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0284C7] cursor-pointer hover:underline">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Replace Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleHeroImageUpload(idx, f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#737373]">
+                      {idx === 0 ? "Opens First" : `Slide ${idx + 1}`}
+                    </span>
+                  </div>
+
+                  <input
+                    value={val}
+                    onChange={(e) => updateHeroImageUrl(idx, e.target.value)}
+                    placeholder="/images/hero-villa.jpg or https://..."
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-xs"
+                  />
+                </div>
+              ))}
             </div>
 
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-3 text-sm font-medium transition-colors"
-            >
-              {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>Save Website Settings</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-3 text-sm font-medium transition-colors"
+              >
+                {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Save Hero Carousel</span>
+              </button>
+              <Link
+                href="/"
+                className="text-sm font-medium text-[#0284C7] hover:underline"
+              >
+                Preview Homepage Hero ↗
+              </Link>
+            </div>
+
+            {/* Media Library */}
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-semibold text-[#111111]">
+                  Media Library ({mediaItems.length}{" "}
+                  {mediaItems.length === 1 ? "item" : "items"} uploaded)
+                </h2>
+                <button
+                  type="button"
+                  onClick={loadStorageUsage}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3.5 py-1.5 text-xs font-medium hover:border-[#38BDF8]"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${refreshingStorage ? "animate-spin" : ""}`}
+                  />
+                  <span>Refresh Library</span>
+                </button>
+              </div>
+
+              {mediaItems.length === 0 ? (
+                <p className="text-sm text-[#737373] py-4">
+                  No uploaded media items yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {mediaItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FA]/60 p-3 space-y-2.5"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt={item.fileName}
+                        className="h-28 w-full rounded-lg object-cover border border-[#E2E8F0] bg-white"
+                      />
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-medium text-[#111111] truncate">
+                          {item.fileName}
+                        </span>
+                        <span className="text-[#737373] shrink-0">
+                          {formatStorageBytes(item.sizeBytes)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        {currentHeroSlides.length < 7 ? (
+                          <button
+                            type="button"
+                            onClick={() => appendMediaToHero(item.url)}
+                            className="flex-1 rounded-lg bg-[#090D12] text-white px-2.5 py-1.5 text-[11px] font-medium hover:bg-[#0284C7]"
+                          >
+                            + Add to Carousel
+                          </button>
+                        ) : (
+                          <span className="flex-1 text-[11px] text-[#737373]">
+                            Carousel full (7/7)
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => handleDeleteMediaItem(item)}
+                          title="Delete photo from Firebase"
+                          className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </form>
         )}
       </div>

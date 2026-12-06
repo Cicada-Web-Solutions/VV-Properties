@@ -290,7 +290,15 @@ export function Footer({ settings }: { settings: SiteSettings }) {
 
         {/* Bottom Copyright Bar */}
         <div className="pt-6 border-t border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[13px] text-white/55">
-          <p>© 2026 {settings.business_name}. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p>© 2026 {settings.business_name}. All rights reserved.</p>
+            <span className="text-white/25 hidden sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <p className="text-white/45 text-[12.5px]">
+              Built by Cicada Web Solutions
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-4">
             <span>Coimbatore, Tamil Nadu</span>
             <Link href="/admin" className="hover:text-[#38BDF8] transition-colors">

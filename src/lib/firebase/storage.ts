@@ -1,3 +1,4 @@
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import {
   deleteObject,
   getDownloadURL,
@@ -5,6 +6,8 @@ import {
   uploadBytesResumable,
 } from "firebase/storage";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
+import { adminLogs } from "./logs";
+import { compressImageForFirestore } from "./mediaCompression";
 
 export interface FirebaseUploadResult {
   url: string;
@@ -14,9 +17,11 @@ export interface FirebaseUploadResult {
   sizeBytes: number;
 }
 
+const USE_FIREBASE_STORAGE =
+  process.env.NEXT_PUBLIC_FIREBASE_USE_STORAGE === "true";
+
 /**
- * Uploads media files to Firebase Storage under `properties/<scope>/...`,
- * matching `admin-portal/backend/storage.rules`.
+ * Optional Firebase Cloud Storage upload (used only when Blaze Storage is enabled).
  */
 export async function uploadFileToFirebaseStorage(
   file: File,
@@ -77,37 +82,69 @@ export async function deleteFileFromFirebaseStorage(
 }
 
 /**
- * Uploads a media asset to Firebase Storage when configured, or converts
- * smaller images to Data URLs in local Preview Mode so admin changes appear immediately.
+ * Uploads compressed images directly into Cloud Firestore `media_library/{id}`
+ * so the website works 100% on the Firebase Spark (free) plan without needing
+ * a paid Storage bucket. Falls back to Firebase Storage if NEXT_PUBLIC_FIREBASE_USE_STORAGE=true.
  */
 export async function uploadMediaAsset(
   file: File,
   scope: "brand-assets" | "reels" | string,
   onProgress?: (percent: number) => void
 ): Promise<FirebaseUploadResult> {
-  if (isFirebaseConfigured) {
+  if (USE_FIREBASE_STORAGE && isFirebaseConfigured) {
     return uploadFileToFirebaseStorage(file, scope, onProgress);
   }
 
-  if (!file.type.startsWith("image/") || file.size > 2.5 * 1024 * 1024) {
+  if (!file.type.startsWith("image/")) {
     throw new Error(
-      "Large files or videos require Firebase Storage (.env.local). For Preview Mode, upload images under 2.5 MB or paste a URL."
+      "Direct uploads on the free Firebase plan support image files only. Paste an MP4/Instagram URL for videos."
     );
   }
 
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Could not read file."));
-    reader.readAsDataURL(file);
+  if (onProgress) onProgress(25);
+  const compressed = await compressImageForFirestore(file, {
+    maxDimension: scope === "brand-assets" ? 1600 : 1400,
+    maxBytes: 320 * 1024,
   });
+  if (onProgress) onProgress(65);
+
+  if (!isFirebaseConfigured) {
+    if (onProgress) onProgress(100);
+    return {
+      url: compressed.dataUrl,
+      storagePath: `preview/${scope}/${file.name}`,
+      fileName: file.name,
+      mimeType: compressed.mimeType,
+      sizeBytes: compressed.sizeBytes,
+    };
+  }
+
+  const { db, auth } = getFirebaseServices();
+  if (!db) {
+    throw new Error("Cloud Firestore is not available.");
+  }
+
+  const docRef = await addDoc(collection(db, "media_library"), {
+    dataUrl: compressed.dataUrl,
+    mimeType: compressed.mimeType,
+    fileName: file.name,
+    scope,
+    sizeBytes: compressed.sizeBytes,
+    uploadedBy: auth?.currentUser?.uid || null,
+    createdAt: serverTimestamp(),
+  });
+
+  void adminLogs.append(
+    "MEDIA_UPLOADED",
+    `${file.name} (${Math.round(compressed.sizeBytes / 1024)} KB, scope: ${scope})`
+  );
 
   if (onProgress) onProgress(100);
   return {
-    url: dataUrl,
-    storagePath: `preview/${scope}/${file.name}`,
+    url: `/api/media/${docRef.id}`,
+    storagePath: `media_library/${docRef.id}`,
     fileName: file.name,
-    mimeType: file.type,
-    sizeBytes: file.size,
+    mimeType: compressed.mimeType,
+    sizeBytes: compressed.sizeBytes,
   };
 }

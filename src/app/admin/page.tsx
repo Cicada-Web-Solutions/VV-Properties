@@ -17,6 +17,7 @@ interface LoadedAdminState {
   enquiries: Enquiry[];
   settings: SiteSettings;
   mode: "live" | "preview";
+  permissionDenied?: boolean;
 }
 
 export default function AdminPage() {
@@ -38,6 +39,7 @@ export default function AdminPage() {
           enquiries: data.enquiries,
           settings: data.settings,
           mode: data.mode,
+          permissionDenied: data.permissionDenied,
         });
       } finally {
         if (active) setChecking(false);
@@ -94,6 +96,7 @@ export default function AdminPage() {
     <AdminDashboardClient
       adminEmail={state.adminEmail}
       mode={state.mode}
+      initialPermissionDenied={Boolean(state.permissionDenied)}
       initialProperties={state.properties}
       initialReels={state.reels}
       initialEnquiries={state.enquiries}
