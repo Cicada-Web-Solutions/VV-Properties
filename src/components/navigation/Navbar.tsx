@@ -102,9 +102,8 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                   priority
                 />
               </div>
-              <span className="text-[19px] sm:text-[21px] tracking-[-0.03em] text-[#111111] whitespace-nowrap">
-                <span className="font-normal">V.V </span>
-                <span className="font-semibold">Properties</span>
+              <span className="text-[19px] sm:text-[21px] font-semibold tracking-[-0.03em] text-[#111111] whitespace-nowrap">
+                V.V Properties
               </span>
             </Link>
 
