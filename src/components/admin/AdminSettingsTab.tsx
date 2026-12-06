@@ -722,19 +722,6 @@ export function AdminSettingsTab({
                   className={inputCls}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  Google Search Console Site URL
-                </label>
-                <input
-                  value={settings.gsc_site_url ?? ""}
-                  onChange={(e) =>
-                    setSettings({ ...settings, gsc_site_url: e.target.value })
-                  }
-                  placeholder="https://vvproperties.in/"
-                  className={inputCls}
-                />
-              </div>
             </div>
 
             <button

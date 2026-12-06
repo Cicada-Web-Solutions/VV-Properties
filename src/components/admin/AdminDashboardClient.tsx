@@ -54,7 +54,6 @@ import {
 import { cn, formatPropertyPrice } from "@/lib/utils/format";
 import { PropertyEditorModal } from "./PropertyEditorModal";
 import { ReelEditorModal } from "./ReelEditorModal";
-import { VisitsChartCard } from "./VisitsChartCard";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminLogsTab } from "./AdminLogsTab";
 
@@ -812,9 +811,6 @@ export function AdminDashboardClient({
                 </div>
               </div>
             </div>
-
-            {/* Website Visits & Google Search Console Analytics */}
-            <VisitsChartCard gscSiteUrl={settings.gsc_site_url} />
 
             {/* Recent Enquiries */}
             <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6">

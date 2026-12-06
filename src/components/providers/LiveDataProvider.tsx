@@ -10,11 +10,8 @@ import {
 import {
   collection,
   doc,
-  increment,
   onSnapshot,
   query,
-  serverTimestamp,
-  setDoc,
   where,
 } from "firebase/firestore";
 import {
@@ -76,26 +73,6 @@ export function LiveDataProvider({
     const { db } = getFirebaseServices();
     if (!db) return;
     void initFirebaseAnalytics();
-
-    if (
-      typeof window !== "undefined" &&
-      !window.location.pathname.startsWith("/admin")
-    ) {
-      const dateKey = new Date().toISOString().slice(0, 10);
-      const visitSessionKey = `vv_visit_logged_${dateKey}`;
-      if (!window.sessionStorage.getItem(visitSessionKey)) {
-        window.sessionStorage.setItem(visitSessionKey, "1");
-        void setDoc(
-          doc(db, "site_analytics", dateKey),
-          {
-            date: dateKey,
-            visits: increment(1),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        ).catch(() => null);
-      }
-    }
 
     let hasGlobalSettings = false;
 

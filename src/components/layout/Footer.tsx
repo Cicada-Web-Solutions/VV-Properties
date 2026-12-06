@@ -301,9 +301,6 @@ export function Footer({ settings }: { settings: SiteSettings }) {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <span>Coimbatore, Tamil Nadu</span>
-            <Link href="/admin" className="hover:text-[#38BDF8] transition-colors">
-              Admin Portal
-            </Link>
           </div>
         </div>
       </div>

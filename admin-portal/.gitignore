@@ -5,3 +5,4 @@ backend/functions/node_modules
 backend/functions/lib
 *.tsbuildinfo
 next-env.d.ts
+.env.local
