@@ -18,6 +18,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "/images/commercial-hub.jpg",
     "/images/cta-twilight.jpg",
   ],
+  hero_slide_delay_ms: 4800,
   phone: "",
   whatsapp_number: "",
   email: "",
@@ -37,9 +38,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 
 /**
- * Illustrative demo listings shown ONLY when Supabase is not connected yet or has no live records.
+ * Illustrative demo listings shown ONLY when Firebase is not configured yet or has no live records.
  * Clearly flagged with `is_demo: true` in the UI so visitors and admins distinguish sample entries
- * from live database records.
+ * from live Firestore database records.
  */
 export const DEMO_PROPERTIES: Property[] = [
   {

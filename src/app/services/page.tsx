@@ -1,20 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Building2, Factory, Home, Store, Warehouse } from "lucide-react";
+import {
+  ArrowUpRight,
+  Building2,
+  Factory,
+  FileCheck2,
+  HardHat,
+  Home,
+  KeyRound,
+  Scale,
+  ScrollText,
+  Store,
+  Warehouse,
+} from "lucide-react";
 import { TextReveal } from "@/components/animations/TextReveal";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
-import { ASSET_SECTORS, SERVICES_DATA } from "@/lib/data/services-data";
+import { ASSET_SECTORS, SERVICES_DATA, type ServiceItem } from "@/lib/data/services-data";
 
 export const metadata: Metadata = {
   title: "Our Services",
   description:
-    "Explore V.V Properties' full suite of real estate services in Coimbatore: Brokerage, Rent & Lease, DTCP & LPA Approvals, Legal Liaison, Deed Registration, and Property Management Consultancy.",
+    "Explore V.V Properties' full suite of real estate services in Coimbatore: Construction Services, Rent & Lease, DTCP & LPA Approvals, Legal Liaison, Deed Registration, and Property Management Consultancy.",
   alternates: { canonical: "/services" },
 };
 
 const SECTOR_ICONS = [Home, Factory, Warehouse, Store, Building2];
+
+const SERVICE_ICONS: Record<ServiceItem["iconName"], typeof HardHat> = {
+  construction: HardHat,
+  lease: KeyRound,
+  approval: FileCheck2,
+  liaison: Scale,
+  registration: ScrollText,
+  pmc: Building2,
+};
 
 export default function ServicesPage() {
   return (
@@ -35,9 +56,10 @@ export default function ServicesPage() {
             />
             <ScrollReveal immediate delay={0.16}>
               <p className="mt-5 text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
-                From property brokerage and leasing to DTCP/LPA approvals,
-                legal due diligence, Sub-Registrar drafting, and ongoing asset
-                management—discover structured support under one roof.
+                From turnkey construction and commercial leasing to DTCP/LPA
+                approvals, legal due diligence, Sub-Registrar drafting, and
+                ongoing asset management—discover structured support under one
+                roof.
               </p>
             </ScrollReveal>
           </div>
@@ -50,7 +72,9 @@ export default function ServicesPage() {
           staggerSelector="[data-service-overview-card]"
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         >
-          {SERVICES_DATA.map((service) => (
+          {SERVICES_DATA.map((service) => {
+            const ServiceIcon = SERVICE_ICONS[service.iconName];
+            return (
             <Link
               key={service.slug}
               href={`/services/${service.slug}`}
@@ -68,6 +92,9 @@ export default function ServicesPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/60 via-transparent to-transparent" />
                 <span className="absolute top-4 left-4 rounded-full bg-[#090D12]/80 backdrop-blur-md text-white px-3 py-1 text-xs font-medium tracking-[0.12em]">
                   {service.index}
+                </span>
+                <span className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#0284C7] shadow-sm">
+                  <ServiceIcon className="h-4 w-4" />
                 </span>
               </div>
 
@@ -100,7 +127,8 @@ export default function ServicesPage() {
                 </div>
               </div>
             </Link>
-          ))}
+            );
+          })}
         </ScrollReveal>
       </section>
 

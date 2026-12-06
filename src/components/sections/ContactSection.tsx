@@ -1,3 +1,5 @@
+"use client";
+
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { EnquiryForm } from "@/components/forms/EnquiryForm";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
@@ -11,19 +13,21 @@ import {
 } from "@/components/ui/BrandIcons";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
 import type { SiteSettings } from "@/types/database";
+import { useLiveSettings } from "@/components/providers/LiveDataProvider";
 
 export function ContactSection({ settings }: { settings: SiteSettings }) {
+  const liveSettings = useLiveSettings(settings);
   const whatsappUrl = buildWhatsAppUrl(
-    settings.whatsapp_number,
+    liveSettings.whatsapp_number,
     "Hello V.V Properties, I would like to enquire about properties in Coimbatore."
   );
 
   const socialItems = [
     {
       label: "Instagram",
-      href: settings.instagram_url || "#contact",
+      href: liveSettings.instagram_url || "#contact",
       icon: InstagramIcon,
-      configured: Boolean(settings.instagram_url),
+      configured: Boolean(liveSettings.instagram_url),
       isText: false,
     },
     {
@@ -35,30 +39,30 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
     },
     {
       label: "Facebook",
-      href: settings.facebook_url || "#contact",
+      href: liveSettings.facebook_url || "#contact",
       icon: FacebookIcon,
-      configured: Boolean(settings.facebook_url),
+      configured: Boolean(liveSettings.facebook_url),
       isText: false,
     },
     {
       label: "LinkedIn",
-      href: settings.linkedin_url || "#contact",
+      href: liveSettings.linkedin_url || "#contact",
       icon: LinkedInIcon,
-      configured: Boolean(settings.linkedin_url),
+      configured: Boolean(liveSettings.linkedin_url),
       isText: false,
     },
     {
       label: "X",
-      href: settings.x_url || "#contact",
+      href: liveSettings.x_url || "#contact",
       icon: XIcon,
-      configured: Boolean(settings.x_url),
+      configured: Boolean(liveSettings.x_url),
       isText: false,
     },
     {
       label: "Google Business Profile",
-      href: settings.google_business_url,
+      href: liveSettings.google_business_url,
       icon: null,
-      configured: Boolean(settings.google_business_url),
+      configured: Boolean(liveSettings.google_business_url),
       isText: true,
     },
   ];
@@ -93,7 +97,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                     Office Location
                   </p>
                   <p className="mt-1 text-[15px] font-medium text-[#111111]">
-                    {settings.office_address}
+                    {liveSettings.office_address}
                   </p>
                 </div>
               </div>
@@ -105,32 +109,32 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                     Business Hours
                   </p>
                   <p className="mt-1 text-[15px] font-medium text-[#111111]">
-                    {settings.business_hours}
+                    {liveSettings.business_hours}
                   </p>
                 </div>
               </div>
 
-              {(settings.phone || settings.email) && (
+              {(liveSettings.phone || liveSettings.email) && (
                 <div className="rounded-[22px] bg-white border border-[#E2E8F0] p-5 space-y-2.5">
-                  {settings.phone && (
+                  {liveSettings.phone && (
                     <div className="flex items-center gap-3 text-[15px]">
                       <Phone className="h-4 w-4 text-[#0284C7]" />
                       <a
-                        href={`tel:${settings.phone.replace(/\s+/g, "")}`}
+                        href={`tel:${liveSettings.phone.replace(/\s+/g, "")}`}
                         className="font-medium text-[#111111] hover:text-[#0284C7]"
                       >
-                        {settings.phone}
+                        {liveSettings.phone}
                       </a>
                     </div>
                   )}
-                  {settings.email && (
+                  {liveSettings.email && (
                     <div className="flex items-center gap-3 text-[15px]">
                       <Mail className="h-4 w-4 text-[#0284C7]" />
                       <a
-                        href={`mailto:${settings.email}`}
+                        href={`mailto:${liveSettings.email}`}
                         className="font-medium text-[#111111] hover:text-[#0284C7]"
                       >
-                        {settings.email}
+                        {liveSettings.email}
                       </a>
                     </div>
                   )}

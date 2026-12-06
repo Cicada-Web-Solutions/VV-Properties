@@ -10,6 +10,8 @@ import {
   type PropertyType,
 } from "@/types/database";
 import { slugify } from "@/lib/utils/format";
+import { firebaseRepo } from "@/lib/firebase/repository";
+import { uploadMediaAsset } from "@/lib/firebase/storage";
 
 interface PropertyEditorModalProps {
   property: Property | null;
@@ -118,20 +120,9 @@ export function PropertyEditorModal({
     try {
       const uploaded: GalleryDraft[] = [];
       for (const file of files) {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("bucket", "property-images");
-
-        const res = await fetch("/api/admin/upload", {
-          method: "POST",
-          body: fd,
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Image upload failed");
-        }
+        const result = await uploadMediaAsset(file, property?.id || "gallery");
         uploaded.push({
-          image_url: data.url,
+          image_url: result.url,
           alt_text: title || file.name,
           is_cover: gallery.length === 0 && uploaded.length === 0,
         });
@@ -218,26 +209,18 @@ export function PropertyEditorModal({
     };
 
     try {
-      const res = await fetch(
-        isEditing
-          ? `/api/admin/properties/${property!.id}`
-          : "/api/admin/properties",
+      await firebaseRepo.saveProperty(
         {
-          method: isEditing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
+          ...payload,
+          images: [],
+        },
+        isEditing ? property!.id : undefined
       );
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not save property.");
-        return;
-      }
-
       onSaved();
-    } catch {
-      setError("Network error while saving property.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to save property."
+      );
     } finally {
       setSaving(false);
     }

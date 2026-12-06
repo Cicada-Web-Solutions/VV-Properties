@@ -11,9 +11,14 @@ import { cn } from "@/lib/utils/format";
 
 const PROJECT_LINKS = [
   {
-    href: "/projects/plots-and-villas",
-    label: "Plots & Villas",
-    desc: "Residential plots, villas, homes & commercial",
+    href: "/projects/plots",
+    label: "Plots",
+    desc: "DTCP & RERA residential & investment plots",
+  },
+  {
+    href: "/projects/villas",
+    label: "Villas",
+    desc: "Luxury villas & architectural residences",
   },
   {
     href: "/projects/farmlands",

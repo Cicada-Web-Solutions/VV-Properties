@@ -86,5 +86,33 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false; // Completely immutable on the client side
     }
+
+    // 7. System Settings (Public read for live frontend customization, Admin/Content Manager write)
+    match /system_settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() || isContentManager();
+    }
+
+    // 8. Reels & Video Tours
+    match /reels/{reelId} {
+      allow read: if resource.data.is_published == true || isContentManager() || isAdmin();
+      allow write: if isContentManager() || isAdmin();
+    }
+
+    // 9. Web Pages, Testimonials & Media Library
+    match /web_pages/{pageId} {
+      allow read: if true;
+      allow write: if isContentManager() || isAdmin();
+    }
+
+    match /testimonials/{testimonialId} {
+      allow read: if resource.data.status == 'published' || isContentManager() || isAdmin();
+      allow write: if isContentManager() || isAdmin();
+    }
+
+    match /media_library/{mediaId} {
+      allow read: if true;
+      allow write: if isContentManager() || isPropertyManager() || isAdmin();
+    }
   }
 }

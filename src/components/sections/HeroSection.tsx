@@ -10,6 +10,7 @@ import { ImageReveal } from "@/components/animations/ImageReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
+import { useLiveSettings } from "@/components/providers/LiveDataProvider";
 
 const FALLBACK_HERO_IMAGES = [
   "/images/hero-villa.jpg",
@@ -23,13 +24,20 @@ const FALLBACK_HERO_IMAGES = [
 
 export function HeroSection({ settings }: { settings: SiteSettings }) {
   const copyRef = useRef<HTMLDivElement>(null);
+  const liveSettings = useLiveSettings(settings);
 
   const slides =
-    settings.hero_images && settings.hero_images.length > 0
-      ? settings.hero_images.slice(0, 7)
+    liveSettings.hero_images && liveSettings.hero_images.filter(Boolean).length > 0
+      ? liveSettings.hero_images.filter(Boolean).slice(0, 7)
       : FALLBACK_HERO_IMAGES;
 
+  const slideDelayMs = Math.min(
+    20000,
+    Math.max(1500, Number(liveSettings.hero_slide_delay_ms) || 4800)
+  );
+
   const [activeSlide, setActiveSlide] = useState(0);
+  const currentSlide = slides.length > 0 ? activeSlide % slides.length : 0;
 
   useEffect(() => {
     if (slides.length <= 1) return;
@@ -40,10 +48,10 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
 
     const timer = setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % slides.length);
-    }, 4800);
+    }, slideDelayMs);
 
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, slideDelayMs]);
 
   useEffect(() => {
     const el = copyRef.current;
@@ -91,7 +99,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               sizes="(max-width: 1024px) 100vw, 50vw"
               className={cn(
                 "object-cover object-center transition-opacity duration-1000 ease-in-out",
-                idx === activeSlide ? "opacity-100" : "opacity-0"
+                idx === currentSlide ? "opacity-100" : "opacity-0"
               )}
             />
           ))}
@@ -168,7 +176,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
             className="mt-10 pt-6 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-4"
           >
             <a
-              href={settings.google_business_url}
+              href={liveSettings.google_business_url}
               target="_blank"
               rel="noopener noreferrer"
               className="group inline-flex items-center gap-3"

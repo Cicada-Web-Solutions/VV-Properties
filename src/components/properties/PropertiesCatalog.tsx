@@ -18,6 +18,8 @@ import {
 } from "@/types/database";
 import { PropertyCard } from "./PropertyCard";
 import { cn } from "@/lib/utils/format";
+import { useLivePropertiesRaw } from "@/components/providers/LiveDataProvider";
+import { filterAndSortProperties } from "@/lib/data/queries";
 
 interface PropertiesCatalogProps {
   properties: Property[];
@@ -38,6 +40,7 @@ export function PropertiesCatalog({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const liveRawProperties = useLivePropertiesRaw();
   const [isPending, startTransition] = useTransition();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -48,8 +51,45 @@ export function PropertiesCatalog({
   const currentMaxPrice = searchParams.get("maxPrice") ?? "";
   const currentBudget = searchParams.get("budget") ?? "";
   const currentFeatured = searchParams.get("featured") === "true";
-  const currentSort = searchParams.get("sort") ?? "featured";
+  const currentSort = (searchParams.get("sort") ?? "featured") as
+    | "featured"
+    | "newest"
+    | "price_asc"
+    | "price_desc";
   const currentPage = Number(searchParams.get("page") ?? "1") || 1;
+
+  let activeProperties = properties;
+  let activeTotal = total;
+  let activeLocations = locations;
+
+  if (liveRawProperties !== null) {
+    const scopedByAllowed =
+      allowedTypes && allowedTypes.length > 0
+        ? liveRawProperties.filter((p) => allowedTypes.includes(p.property_type))
+        : liveRawProperties;
+
+    activeLocations = Array.from(
+      new Set(scopedByAllowed.map((p) => p.location).filter(Boolean))
+    ).sort();
+
+    const minNum = currentMinPrice ? Number(currentMinPrice) : undefined;
+    const maxNum = currentMaxPrice ? Number(currentMaxPrice) : undefined;
+    const computed = filterAndSortProperties(scopedByAllowed, {
+      search: currentSearch || undefined,
+      location: currentLocation,
+      propertyType: currentType as PropertyType | "All",
+      propertyTypes: allowedTypes,
+      budgetRange: currentBudget || undefined,
+      minPrice: minNum !== undefined && !Number.isNaN(minNum) ? minNum : undefined,
+      maxPrice: maxNum !== undefined && !Number.isNaN(maxNum) ? maxNum : undefined,
+      featuredOnly: currentFeatured,
+      sort: currentSort,
+      page: currentPage,
+      pageSize,
+    });
+    activeProperties = computed.filtered;
+    activeTotal = computed.total;
+  }
 
   const [searchInput, setSearchInput] = useState(currentSearch);
   const [prevSearch, setPrevSearch] = useState(currentSearch);
@@ -98,7 +138,7 @@ export function PropertiesCatalog({
     updateParams({ search: searchInput.trim() || null });
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const totalPages = Math.max(1, Math.ceil(activeTotal / pageSize));
 
   const typeOptions = allowedTypes && allowedTypes.length > 0 ? allowedTypes : PROPERTY_TYPES;
 
@@ -119,7 +159,7 @@ export function PropertiesCatalog({
           className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
         >
           <option value="All">All Coimbatore Locations</option>
-          {locations.map((loc) => (
+          {activeLocations.map((loc) => (
             <option key={loc} value={loc}>
               {loc}
             </option>
@@ -305,9 +345,9 @@ export function PropertiesCatalog({
         <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="text-[#737373]">
             Showing{" "}
-            <span className="font-semibold text-[#111111]">{properties.length}</span>{" "}
-            of <span className="font-semibold text-[#111111]">{total}</span>{" "}
-            {total === 1 ? "property" : "properties"}
+            <span className="font-semibold text-[#111111]">{activeProperties.length}</span>{" "}
+            of <span className="font-semibold text-[#111111]">{activeTotal}</span>{" "}
+            {activeTotal === 1 ? "property" : "properties"}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -355,7 +395,7 @@ export function PropertiesCatalog({
                 </div>
               ))}
             </div>
-          ) : properties.length === 0 ? (
+          ) : activeProperties.length === 0 ? (
             <div className="rounded-[28px] border border-[#E2E8F0] bg-[#F4F7FA] p-12 text-center">
               <h3 className="text-2xl font-medium text-[#111111]">
                 No matching properties found
@@ -376,7 +416,7 @@ export function PropertiesCatalog({
           ) : (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {properties.map((property) => (
+                {activeProperties.map((property) => (
                   <PropertyCard key={property.id} property={property} />
                 ))}
               </div>

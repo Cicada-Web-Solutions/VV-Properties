@@ -3,6 +3,13 @@ export interface ServiceItem {
   slug: string;
   title: string;
   shortTitle: string;
+  iconName:
+    | "construction"
+    | "lease"
+    | "approval"
+    | "liaison"
+    | "registration"
+    | "pmc";
   tagline: string;
   summary: string;
   overview: string[];
@@ -15,46 +22,47 @@ export interface ServiceItem {
 export const SERVICES_DATA: ServiceItem[] = [
   {
     index: "01",
-    slug: "brokerage-services",
-    title: "Brokerage Services",
-    shortTitle: "Brokerage",
-    tagline: "Guided buying & selling across residential and commercial assets.",
+    slug: "construction-services",
+    title: "Construction Services",
+    shortTitle: "Construction",
+    iconName: "construction",
+    tagline: "Turnkey villas, independent homes, and commercial construction.",
     summary:
-      "Buy & selling of residential plots, apartments, villas, individual homes, and commercial properties in Coimbatore.",
+      "End-to-end architectural design, RCC structural engineering, turnkey villa construction, independent homes, and commercial buildings in Coimbatore.",
     overview: [
-      "Whether you are acquiring your first residential plot, upgrading to an independent villa, or divesting a commercial holding, V.V Properties brings local market clarity across Coimbatore's established and emerging corridors.",
-      "We shortlist properties aligned with your exact budget, frontage, neighbourhood preferences, and long-term appreciation outlook—coordinating site inspections and transparent buyer-seller negotiations from first visit to handover.",
+      "From residential villas and custom family homes to boutique commercial showrooms, V.V Properties delivers disciplined civil engineering and timeless architectural execution across Coimbatore.",
+      "Every build follows verified soil testing, branded steel and concrete specifications, staged milestone supervision, and transparent BOQ costing—transforming your approved plot into a high-craft space ready for possession.",
     ],
     deliverables: [
-      "Buy & Selling of Residential Plots",
-      "Apartments",
-      "Villas",
-      "Individual Homes",
-      "Commercial Properties",
+      "Turnkey Villa Construction",
+      "Custom Independent Homes",
+      "Architectural & Structural Design",
+      "Commercial Buildings & Showrooms",
+      "Interior Finishing & Site Supervision",
     ],
     process: [
       {
         step: "01",
-        title: "Requirement Brief",
-        detail: "Define location preferences, asset format, dimensions, and investment horizon.",
+        title: "Concept Brief & Soil Study",
+        detail: "Assess plot dimensions, setback norms, soil bearing capacity, and functional lifestyle needs.",
       },
       {
         step: "02",
-        title: "Curated Shortlist",
-        detail: "Evaluate verified opportunities across Saibaba Colony, Saravanampatti, Vadavalli, Peelamedu, and Pollachi Road.",
+        title: "Architectural & Structural Drawings",
+        detail: "Finalise 3D elevations, floor plans, structural steel schedules, and BOQ estimates.",
       },
       {
         step: "03",
-        title: "Accompanied Walkthroughs",
-        detail: "Inspect neighbourhood infrastructure, road access, and site boundaries in person.",
+        title: "Stage-Wise Execution",
+        detail: "Supervised foundation, RCC framing, masonry, MEP conduits, waterproofing, and elevation finishes.",
       },
       {
         step: "04",
-        title: "Offer & Closure",
-        detail: "Structured negotiation and seamless transition into due diligence and registration.",
+        title: "Quality Audit & Key Handover",
+        detail: "Multi-point snag checks, testing, and timely turnkey handover with as-built drawings.",
       },
     ],
-    image: "/images/service-brokerage.jpg",
+    image: "/images/service-construction.jpg",
     cardTheme: "dark",
   },
   {
@@ -62,6 +70,7 @@ export const SERVICES_DATA: ServiceItem[] = [
     slug: "rent-and-lease-services",
     title: "Rent & Lease Services",
     shortTitle: "Rent & Lease",
+    iconName: "lease",
     tagline: "Strategic commercial, industrial, and residential leasing.",
     summary:
       "Leasing solutions for retail stores, offices, commercial centers, apartments, and warehouses.",
@@ -106,6 +115,7 @@ export const SERVICES_DATA: ServiceItem[] = [
     slug: "approval-services",
     title: "Approval Services",
     shortTitle: "Approvals",
+    iconName: "approval",
     tagline: "Regulatory clearances for plots, layouts, and building plans.",
     summary:
       "DTCP, LPA, Corporation & Panchayat approvals, building plans, plot layouts, land use conversions, subdivisions, and regularization.",
@@ -152,6 +162,7 @@ export const SERVICES_DATA: ServiceItem[] = [
     slug: "liaison-services",
     title: "Liaison Services",
     shortTitle: "Liaison",
+    iconName: "liaison",
     tagline: "Thorough legal opinion, due diligence, and feasibility insight.",
     summary:
       "Legal opinion, due diligence, Encumbrance Certificate (EC), VLT, and project feasibility reports.",
@@ -196,6 +207,7 @@ export const SERVICES_DATA: ServiceItem[] = [
     slug: "registration-services",
     title: "Registration Services",
     shortTitle: "Registration",
+    iconName: "registration",
     tagline: "Accurate drafting and smooth Sub-Registrar execution.",
     summary:
       "Agreement drafts, sale deed drafts, Power of Attorney (POA) drafts, and Memorandum of Deposit (MOD) drafts.",
@@ -239,6 +251,7 @@ export const SERVICES_DATA: ServiceItem[] = [
     slug: "property-management-consultancy",
     title: "Property Management Consultancy",
     shortTitle: "Property Management",
+    iconName: "pmc",
     tagline: "Ongoing stewardship for residential and commercial assets.",
     summary:
       "End-to-end PMC covering rental management, general property maintenance, and periodic tax updation.",

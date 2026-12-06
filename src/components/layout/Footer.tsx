@@ -166,7 +166,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             </ul>
           </div>
 
-          {/* Projects & Categories */}
+          {/* Our Projects */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
               Our Projects
@@ -174,10 +174,18 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             <ul className="space-y-3 text-[15px] text-white/80">
               <li>
                 <Link
-                  href="/projects/plots-and-villas"
+                  href="/projects/plots"
                   className="hover:text-[#38BDF8] transition-colors"
                 >
-                  Plots &amp; Villas
+                  Plots
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/projects/villas"
+                  className="hover:text-[#38BDF8] transition-colors"
+                >
+                  Villas
                 </Link>
               </li>
               <li>
@@ -186,30 +194,6 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                   className="hover:text-[#38BDF8] transition-colors"
                 >
                   Farmlands
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/projects/plots-and-villas?type=House"
-                  className="hover:text-[#38BDF8] transition-colors"
-                >
-                  Residential Houses
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/projects/plots-and-villas?type=Commercial+Property"
-                  className="hover:text-[#38BDF8] transition-colors"
-                >
-                  Commercial Properties
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/services/approval-services"
-                  className="hover:text-[#38BDF8] transition-colors"
-                >
-                  DTCP &amp; LPA Approvals
                 </Link>
               </li>
             </ul>

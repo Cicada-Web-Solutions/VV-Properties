@@ -1,0 +1,102 @@
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEMO_PROPERTIES,
+  DEMO_REELS,
+} from "@/lib/data/demo-data";
+import type {
+  Enquiry,
+  Property,
+  Reel,
+  SiteSettings,
+} from "@/types/database";
+
+export interface PreviewState {
+  properties: Property[];
+  reels: Reel[];
+  enquiries: Enquiry[];
+  settings: SiteSettings;
+}
+
+const STORAGE_KEY = "vv_properties_firebase_preview_v1";
+const EVENT_NAME = "vv-preview-updated";
+
+function getDefaultState(): PreviewState {
+  return {
+    properties: [...DEMO_PROPERTIES],
+    reels: [...DEMO_REELS],
+    enquiries: [],
+    settings: { ...DEFAULT_SITE_SETTINGS },
+  };
+}
+
+export const previewStore = {
+  getSnapshot(): PreviewState {
+    if (typeof window === "undefined") {
+      return getDefaultState();
+    }
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return getDefaultState();
+      const parsed = JSON.parse(raw) as Partial<PreviewState>;
+      return {
+        properties: Array.isArray(parsed.properties)
+          ? parsed.properties
+          : [...DEMO_PROPERTIES],
+        reels: Array.isArray(parsed.reels) ? parsed.reels : [...DEMO_REELS],
+        enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
+        settings: {
+          ...DEFAULT_SITE_SETTINGS,
+          ...(parsed.settings ?? {}),
+        },
+      };
+    } catch {
+      return getDefaultState();
+    }
+  },
+
+  saveSnapshot(next: PreviewState): void {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(EVENT_NAME));
+    } catch {
+      // Ignore quota errors
+    }
+  },
+
+  mutate(updater: (draft: PreviewState) => void): PreviewState {
+    const current = this.getSnapshot();
+    const draft: PreviewState = {
+      properties: [...current.properties],
+      reels: [...current.reels],
+      enquiries: [...current.enquiries],
+      settings: {
+        ...current.settings,
+        hero_images: [...(current.settings.hero_images ?? [])],
+      },
+    };
+    updater(draft);
+    this.saveSnapshot(draft);
+    return draft;
+  },
+
+  reset(): PreviewState {
+    const fresh = getDefaultState();
+    this.saveSnapshot(fresh);
+    return fresh;
+  },
+
+  subscribe(listener: () => void): () => void {
+    if (typeof window === "undefined") return () => {};
+    const onCustom = () => listener();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) listener();
+    };
+    window.addEventListener(EVENT_NAME, onCustom);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(EVENT_NAME, onCustom);
+      window.removeEventListener("storage", onStorage);
+    };
+  },
+};

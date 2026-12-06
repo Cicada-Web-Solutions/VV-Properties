@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/BrandIcons";
 import { REEL_CATEGORIES, type Reel } from "@/types/database";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
+import {
+  useLiveReels,
+  useLiveSettings,
+} from "@/components/providers/LiveDataProvider";
 import { cn } from "@/lib/utils/format";
 import { ReelPlayerModal } from "./ReelPlayerModal";
 
@@ -34,10 +39,16 @@ export function ReelsShowcase({
   showHeader = true,
   headingAs: HeadingTag = "h2",
 }: ReelsShowcaseProps) {
+  const liveReels = useLiveReels(reels);
+  const liveSettings = useLiveSettings(DEFAULT_SITE_SETTINGS);
+  const effectiveInstagramUrl = liveSettings.instagram_url || instagramUrl;
+  const effectiveInstagramHandle =
+    liveSettings.instagram_handle || instagramHandle;
+
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [modalIndex, setModalIndex] = useState<number | null>(null);
   const [activeSlide, setActiveSlide] = useState(() =>
-    reels.length > 2 ? 2 : 0
+    liveReels.length > 2 ? 2 : 0
   );
   const touchStartX = useRef<number | null>(null);
 
@@ -45,10 +56,11 @@ export function ReelsShowcase({
 
   const filteredReels =
     mode === "grid" && selectedCategory !== "All"
-      ? reels.filter((r) => r.category === selectedCategory)
-      : reels;
+      ? liveReels.filter((r) => r.category === selectedCategory)
+      : liveReels;
 
   const total = filteredReels.length;
+  const currentSlide = total > 0 ? activeSlide % total : 0;
 
   const goPrev = () => {
     if (total === 0) return;
@@ -62,7 +74,7 @@ export function ReelsShowcase({
 
   const getCircularOffset = (index: number) => {
     if (total <= 1) return 0;
-    let diff = index - activeSlide;
+    let diff = index - currentSlide;
     if (diff > total / 2) diff -= total;
     if (diff < -total / 2) diff += total;
     return diff;
@@ -130,14 +142,14 @@ export function ReelsShowcase({
               </div>
             )}
 
-            {instagramUrl ? (
+            {effectiveInstagramUrl ? (
               <a
-                href={instagramUrl}
+                href={effectiveInstagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group inline-flex items-center gap-3 rounded-full bg-[#090D12] text-white pl-6 pr-2 py-2 text-sm font-medium hover:bg-[#0284C7] transition-colors"
               >
-                <span>Follow {instagramHandle || "on Instagram"}</span>
+                <span>Follow {effectiveInstagramHandle || "on Instagram"}</span>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] transition-transform duration-300 group-hover:rotate-45">
                   <ArrowUpRight className="h-4 w-4" />
                 </span>
@@ -183,12 +195,11 @@ export function ReelsShowcase({
         </div>
       )}
 
-      {/* Center-Focus 3D Circular Arc Stack on Homepage */}
+      {/* Straight Upright Overlapping Stepped Stack Carousel */}
       {mode === "carousel" ? (
         <div>
           <div
-            style={{ perspective: "1200px" }}
-            className="relative mx-auto max-w-[1140px] h-[510px] sm:h-[580px] md:h-[630px] flex items-center justify-center overflow-hidden select-none"
+            className="relative mx-auto max-w-[1160px] h-[510px] sm:h-[580px] md:h-[620px] flex items-center justify-center overflow-hidden select-none"
             onTouchStart={(e) => {
               touchStartX.current = e.touches[0]?.clientX ?? null;
             }}
@@ -201,6 +212,37 @@ export function ReelsShowcase({
               touchStartX.current = null;
             }}
           >
+            {total > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Previous video tour"
+                  className={cn(
+                    "absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-40 flex h-11 w-11 items-center justify-center rounded-full border shadow-lg transition-all duration-200 cursor-pointer",
+                    isLight
+                      ? "bg-[#090D12]/85 border-white/20 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
+                      : "bg-[#090D12]/90 border-white/25 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
+                  )}
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Next video tour"
+                  className={cn(
+                    "absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-40 flex h-11 w-11 items-center justify-center rounded-full border shadow-lg transition-all duration-200 cursor-pointer",
+                    isLight
+                      ? "bg-[#090D12]/85 border-white/20 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
+                      : "bg-[#090D12]/90 border-white/25 text-white hover:bg-[#38BDF8] hover:text-[#090D12]"
+                  )}
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </>
+            )}
+
             {filteredReels.map((reel, idx) => {
               const offset = getCircularOffset(idx);
               const abs = Math.abs(offset);
@@ -208,55 +250,28 @@ export function ReelsShowcase({
               const isCenter = offset === 0;
 
               let translateX = "0%";
-              let translateY = "0px";
-              let translateZ = "0px";
-              let rotateY = "0deg";
-              let rotateZ = "0deg";
               let scale = 1;
               let zIndex = 30;
               let opacity = 1;
 
               if (offset === -1) {
-                translateX = "-66%";
-                translateY = "18px";
-                translateZ = "-60px";
-                rotateY = "14deg";
-                rotateZ = "-5deg";
+                translateX = "-62%";
                 scale = 0.86;
                 zIndex = 20;
-                opacity = 1;
               } else if (offset === 1) {
-                translateX = "66%";
-                translateY = "18px";
-                translateZ = "-60px";
-                rotateY = "-14deg";
-                rotateZ = "5deg";
+                translateX = "62%";
                 scale = 0.86;
                 zIndex = 20;
-                opacity = 1;
               } else if (offset === -2) {
-                translateX = "-120%";
-                translateY = "48px";
-                translateZ = "-130px";
-                rotateY = "24deg";
-                rotateZ = "-10deg";
+                translateX = "-115%";
                 scale = 0.72;
                 zIndex = 10;
-                opacity = 1;
               } else if (offset === 2) {
-                translateX = "120%";
-                translateY = "48px";
-                translateZ = "-130px";
-                rotateY = "-24deg";
-                rotateZ = "10deg";
+                translateX = "115%";
                 scale = 0.72;
                 zIndex = 10;
-                opacity = 1;
               } else if (!isVisible) {
-                translateX = offset < 0 ? "-155%" : "155%";
-                translateY = "70px";
-                translateZ = "-180px";
-                rotateZ = offset < 0 ? "-14deg" : "14deg";
+                translateX = offset < 0 ? "-150%" : "150%";
                 scale = 0.58;
                 zIndex = 0;
                 opacity = 0;
@@ -266,17 +281,18 @@ export function ReelsShowcase({
                 <div
                   key={reel.id}
                   style={{
-                    transform: `translate3d(${translateX}, ${translateY}, ${translateZ}) rotateY(${rotateY}) rotateZ(${rotateZ}) scale(${scale})`,
+                    transform: `translate3d(${translateX}, 0, 0) scale(${scale})`,
                     zIndex,
                     opacity,
                     pointerEvents: isVisible ? "auto" : "none",
                   }}
-                  className="absolute w-[245px] sm:w-[290px] md:w-[320px] aspect-[9/16] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="absolute w-[250px] sm:w-[300px] md:w-[330px] aspect-[9/16] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 >
                   <ReelCard
                     reel={reel}
                     light={isLight}
                     active={isCenter}
+                    depth={abs}
                     onOpen={() => {
                       if (isCenter) {
                         setModalIndex(idx);
@@ -300,7 +316,7 @@ export function ReelsShowcase({
                   onClick={() => setActiveSlide(idx)}
                   className={cn(
                     "h-2.5 rounded-full transition-all duration-300",
-                    idx === activeSlide
+                    idx === currentSlide
                       ? "w-8 bg-[#0284C7]"
                       : isLight
                       ? "w-2.5 bg-[#E2E8F0] hover:bg-[#38BDF8]"
@@ -317,7 +333,7 @@ export function ReelsShowcase({
                 isLight ? "text-[#0284C7]" : "text-[#38BDF8]"
               )}
             >
-              View all {reels.length} video tours →
+              View all {liveReels.length} video tours →
             </Link>
           </div>
         </div>
@@ -360,11 +376,13 @@ function ReelCard({
   reel,
   light,
   active,
+  depth = 0,
   onOpen,
 }: {
   reel: Reel;
   light: boolean;
   active: boolean;
+  depth?: number;
   onOpen: () => void;
 }) {
   return (
@@ -375,8 +393,8 @@ function ReelCard({
         "group relative w-full h-full aspect-[9/16] rounded-[24px] overflow-hidden text-left transition-all duration-300 cursor-pointer",
         light
           ? active
-            ? "bg-[#F4F7FA] border-2 border-[#38BDF8] shadow-[0_24px_60px_rgba(2,132,199,0.22)]"
-            : "bg-[#F4F7FA] border border-[#E2E8F0] shadow-[0_12px_30px_rgba(9,13,18,0.12)] hover:border-[#38BDF8]"
+            ? "bg-[#F4F7FA] border-2 border-[#38BDF8] shadow-[0_24px_60px_rgba(2,132,199,0.25)]"
+            : "bg-[#F4F7FA] border border-[#E2E8F0] shadow-[0_14px_34px_rgba(9,13,18,0.16)] hover:border-[#38BDF8]"
           : active
           ? "bg-[#121821] border-2 border-[#38BDF8] shadow-[0_24px_60px_rgba(56,189,248,0.25)]"
           : "bg-[#121821] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
@@ -390,7 +408,16 @@ function ReelCard({
         className="object-cover transition-transform duration-700 group-hover:scale-105"
       />
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/90 via-[#090D12]/25 to-[#090D12]/25 group-hover:via-[#090D12]/15 transition-all" />
+      <div
+        className={cn(
+          "absolute inset-0 transition-all",
+          depth === 0
+            ? "bg-gradient-to-t from-[#090D12]/90 via-[#090D12]/25 to-[#090D12]/25 group-hover:via-[#090D12]/15"
+            : depth === 1
+            ? "bg-[#090D12]/42"
+            : "bg-[#090D12]/62"
+        )}
+      />
 
       {/* Top Row: Category + Instagram Indicator */}
       <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
@@ -424,11 +451,9 @@ function ReelCard({
               <Play className="h-5 w-5 fill-current ml-0.5" />
             </span>
           </div>
-          {reel.duration_label && (
-            <span className="mt-3 px-3 py-0.5 rounded-full bg-[#090D12]/70 backdrop-blur-md text-[11px] font-medium text-white">
-              {reel.duration_label}
-            </span>
-          )}
+          <span className="mt-3 px-3.5 py-1 rounded-full bg-[#090D12]/80 backdrop-blur-md text-[11px] font-semibold uppercase tracking-[0.08em] text-white">
+            {reel.duration_label ? `${reel.duration_label} · Tap to Watch` : "Tap to Watch"}
+          </span>
         </div>
       )}
 

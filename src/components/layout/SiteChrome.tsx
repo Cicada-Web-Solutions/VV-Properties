@@ -6,6 +6,7 @@ import { Navbar } from "@/components/navigation/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { FloatingActions } from "@/components/layout/FloatingActions";
 import { PageTransition } from "@/components/animations/PageTransition";
+import { useLiveSettings } from "@/components/providers/LiveDataProvider";
 
 export function SiteChrome({
   settings,
@@ -15,6 +16,7 @@ export function SiteChrome({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const liveSettings = useLiveSettings(settings);
   const isAdmin = pathname.startsWith("/admin");
 
   if (isAdmin) {
@@ -23,12 +25,12 @@ export function SiteChrome({
 
   return (
     <>
-      <Navbar settings={settings} />
+      <Navbar settings={liveSettings} />
       <main className="flex-1">
         <PageTransition>{children}</PageTransition>
       </main>
-      <Footer settings={settings} />
-      <FloatingActions settings={settings} />
+      <Footer settings={liveSettings} />
+      <FloatingActions settings={liveSettings} />
     </>
   );
 }

@@ -15,6 +15,8 @@ import {
 } from "@/lib/validations/schemas";
 import { BUDGET_RANGES, PROPERTY_TYPES } from "@/types/database";
 import { buildWhatsAppUrl, cn } from "@/lib/utils/format";
+import { firebaseRepo } from "@/lib/firebase/repository";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
 
 interface EnquiryFormProps {
   propertyId?: string | null;
@@ -75,34 +77,25 @@ export function EnquiryForm({
   const onSubmit = async (values: EnquiryFormValues) => {
     setSubmitState({ status: "idle" });
     try {
-      const res = await fetch("/api/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...values,
-          property_id: propertyId,
-          property_title: propertyTitle,
-          source_page: sourcePage,
-        }),
-      });
+      const payloadData = {
+        ...values,
+        email: values.email || null,
+        property_id: propertyId ?? null,
+        property_title: propertyTitle ?? null,
+        interested_property_type: values.interested_property_type || null,
+        preferred_location: values.preferred_location || null,
+        budget_range: values.budget_range || null,
+        message: values.message || "",
+        source_page: sourcePage,
+      };
 
-      const payload = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setSubmitState({
-          status: "error",
-          message:
-            payload.error ||
-            "Could not submit your enquiry right now. Please try again.",
-        });
-        return;
-      }
+      const result = await firebaseRepo.createEnquiry(payloadData);
 
       setSubmitState({
         status: "success",
-        message: payload.persisted
-          ? "Thank you. Your enquiry has been received by our Coimbatore team."
-          : "Enquiry received in local preview mode. Connect Supabase to persist enquiries in your dashboard.",
+        message: isFirebaseConfigured && result.persisted
+          ? "Thank you. Your enquiry has been saved to Firebase and received by our Coimbatore team."
+          : "Thank you. Your enquiry has been saved in Admin Preview Mode. Configure Firebase keys in .env.local to sync across devices.",
         submittedValues: values,
       });
       reset({

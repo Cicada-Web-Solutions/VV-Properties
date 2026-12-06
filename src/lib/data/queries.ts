@@ -1,5 +1,18 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit as fbLimit,
+  query,
+  where,
+} from "firebase/firestore";
+import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/config";
+import {
+  mapFirestoreProperty,
+  mapFirestoreReel,
+  mapFirestoreSettings,
+} from "@/lib/firebase/repository";
 import {
   BUDGET_RANGES,
   type Property,
@@ -21,33 +34,30 @@ export interface PropertyQueryResult {
 }
 
 export async function getSiteSettings(): Promise<SiteSettings> {
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured) {
     return DEFAULT_SITE_SETTINGS;
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    if (!supabase) return DEFAULT_SITE_SETTINGS;
+    const { db } = getFirebaseServices();
+    if (!db) return DEFAULT_SITE_SETTINGS;
 
-    const { data, error } = await supabase
-      .from("site_settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle();
-
-    if (error || !data) return DEFAULT_SITE_SETTINGS;
-    return { ...DEFAULT_SITE_SETTINGS, ...data };
+    const snap = await getDoc(doc(db, "system_settings", "global"));
+    if (!snap.exists()) return DEFAULT_SITE_SETTINGS;
+    return mapFirestoreSettings(snap.data());
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
 }
 
-function filterAndSortProperties(
+export function filterAndSortProperties(
   items: Property[],
   filters: PropertyFilterParams
 ): { filtered: Property[]; total: number } {
   // Public catalog only surfaces available & published properties
-  let result = items.filter((p) => p.availability_status === "Available");
+  let result = items.filter(
+    (p) => p.is_published !== false && p.availability_status === "Available"
+  );
 
   if (filters.search?.trim()) {
     const q = filters.search.trim().toLowerCase();
@@ -134,84 +144,86 @@ function filterAndSortProperties(
 export async function getPublishedProperties(
   filters: PropertyFilterParams = {}
 ): Promise<PropertyQueryResult> {
-  if (!isSupabaseConfigured()) {
+  const demoFallback = () => {
     const locations = Array.from(
       new Set(DEMO_PROPERTIES.map((p) => p.location))
     ).sort();
     const { filtered, total } = filterAndSortProperties(DEMO_PROPERTIES, filters);
     return { properties: filtered, total, locations, usingDemoData: true };
+  };
+
+  if (!isFirebaseConfigured) {
+    return demoFallback();
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    if (!supabase) {
-      const locations = Array.from(new Set(DEMO_PROPERTIES.map((p) => p.location))).sort();
-      const { filtered, total } = filterAndSortProperties(DEMO_PROPERTIES, filters);
-      return { properties: filtered, total, locations, usingDemoData: true };
+    const { db } = getFirebaseServices();
+    if (!db) return demoFallback();
+
+    // Query with status == 'active' first to satisfy strict Firestore rules
+    const activeSnap = await getDocs(
+      query(collection(db, "properties"), where("status", "==", "active"))
+    ).catch(() => getDocs(collection(db, "properties")));
+
+    if (!activeSnap || activeSnap.empty) {
+      return demoFallback();
     }
 
-    const { data, error } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("is_published", true)
-      .eq("availability_status", "Available")
-      .order("is_featured", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (error || !data || data.length === 0) {
-      const locations = Array.from(new Set(DEMO_PROPERTIES.map((p) => p.location))).sort();
-      const { filtered, total } = filterAndSortProperties(DEMO_PROPERTIES, filters);
-      return { properties: filtered, total, locations, usingDemoData: true };
-    }
-
-    const mapped: Property[] = data.map((row) => ({
-      ...row,
-      images: Array.isArray(row.property_images)
-        ? [...row.property_images].sort((a, b) => a.display_order - b.display_order)
-        : [],
-      is_demo: false,
-    }));
-
-    const locations = Array.from(new Set(mapped.map((p) => p.location))).sort();
+    const mapped = activeSnap.docs.map((d) =>
+      mapFirestoreProperty(d.id, d.data())
+    );
+    const locations = Array.from(
+      new Set(mapped.map((p) => p.location).filter(Boolean))
+    ).sort();
     const { filtered, total } = filterAndSortProperties(mapped, filters);
     return { properties: filtered, total, locations, usingDemoData: false };
   } catch {
-    const locations = Array.from(new Set(DEMO_PROPERTIES.map((p) => p.location))).sort();
-    const { filtered, total } = filterAndSortProperties(DEMO_PROPERTIES, filters);
-    return { properties: filtered, total, locations, usingDemoData: true };
+    return demoFallback();
   }
 }
 
 export async function getPropertyBySlug(slug: string): Promise<Property | null> {
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured) {
     return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    if (!supabase) {
+    const { db } = getFirebaseServices();
+    if (!db) {
       return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
     }
 
-    const { data, error } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("slug", slug)
-      .eq("is_published", true)
-      .eq("availability_status", "Available")
-      .maybeSingle();
+    const snap = await getDocs(
+      query(
+        collection(db, "properties"),
+        where("slug", "==", slug),
+        where("status", "==", "active"),
+        fbLimit(1)
+      )
+    ).catch(() =>
+      getDocs(
+        query(collection(db, "properties"), where("slug", "==", slug), fbLimit(1))
+      )
+    );
 
-    if (error || !data) {
-      return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+    if (!snap.empty) {
+      const docSnap = snap.docs[0];
+      const prop = mapFirestoreProperty(docSnap.id, docSnap.data());
+      if (prop.is_published && prop.availability_status === "Available") {
+        return prop;
+      }
     }
 
-    return {
-      ...data,
-      images: Array.isArray(data.property_images)
-        ? [...data.property_images].sort((a, b) => a.display_order - b.display_order)
-        : [],
-      is_demo: false,
-    };
+    // Fallback to document id match in case a property URL used doc id
+    const byIdSnap = await getDoc(doc(db, "properties", slug)).catch(() => null);
+    if (byIdSnap?.exists()) {
+      const prop = mapFirestoreProperty(byIdSnap.id, byIdSnap.data());
+      if (prop.is_published && prop.availability_status === "Available") {
+        return prop;
+      }
+    }
+
+    return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
   } catch {
     return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
   }
@@ -240,29 +252,32 @@ export async function getPublishedReels(): Promise<{
   reels: Reel[];
   usingDemoData: boolean;
 }> {
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured) {
     return { reels: DEMO_REELS, usingDemoData: true };
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
-    if (!supabase) return { reels: DEMO_REELS, usingDemoData: true };
+    const { db } = getFirebaseServices();
+    if (!db) return { reels: DEMO_REELS, usingDemoData: true };
 
-    const { data, error } = await supabase
-      .from("reels")
-      .select("*")
-      .eq("is_published", true)
-      .order("display_order", { ascending: true })
-      .order("created_at", { ascending: false });
+    const snap = await getDocs(
+      query(collection(db, "reels"), where("is_published", "==", true))
+    ).catch(() => getDocs(collection(db, "reels")));
 
-    if (error || !data || data.length === 0) {
+    if (!snap || snap.empty) {
       return { reels: DEMO_REELS, usingDemoData: true };
     }
 
-    return {
-      reels: data.map((r) => ({ ...r, is_demo: false })),
-      usingDemoData: false,
-    };
+    const reels = snap.docs
+      .map((d) => mapFirestoreReel(d.id, d.data()))
+      .filter((r) => r.is_published)
+      .sort((a, b) => a.display_order - b.display_order);
+
+    if (reels.length === 0) {
+      return { reels: DEMO_REELS, usingDemoData: true };
+    }
+
+    return { reels, usingDemoData: false };
   } catch {
     return { reels: DEMO_REELS, usingDemoData: true };
   }

@@ -104,6 +104,7 @@ export interface SiteSettings {
   business_name: string;
   logo_url: string;
   hero_images: string[];
+  hero_slide_delay_ms?: number;
   phone: string;
   whatsapp_number: string;
   email: string;

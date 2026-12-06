@@ -4,6 +4,7 @@ import {
   CategoriesSection,
   DiscoveryCTASection,
   FeaturedPropertiesSection,
+  FeaturedPropertiesTicker,
   IntroSection,
   ServicesSection,
   WhyChooseSection,
@@ -35,16 +36,12 @@ async function HomeContent() {
   return (
     <>
       <HeroSection settings={settings} />
-      <IntroSection />
-      <ServicesSection />
-      <FeaturedPropertiesSection properties={properties} />
-      <WhyChooseSection />
-      <CategoriesSection />
+      <FeaturedPropertiesTicker properties={properties} />
 
-      {/* Section 06 — Reels & Video Tours (clean normal light canvas) */}
+      {/* Reels & Video Tours placed above About Section */}
       <section
         id="reels-showcase"
-        className="py-16 sm:py-24 border-t border-[#E2E8F0]/70"
+        className="py-16 sm:py-24 border-b border-[#E2E8F0]/70"
       >
         <ScrollReveal className="vv-wrap">
           <ReelsShowcase
@@ -57,6 +54,11 @@ async function HomeContent() {
         </ScrollReveal>
       </section>
 
+      <IntroSection />
+      <ServicesSection />
+      <FeaturedPropertiesSection properties={properties} />
+      <WhyChooseSection />
+      <CategoriesSection />
       <DiscoveryCTASection />
       <TestimonialsCarousel settings={settings} initialReviews={googleReviews} />
       <ContactSection settings={settings} />
@@ -70,14 +72,10 @@ export default function HomePage() {
       fallback={
         <>
           <HeroSection settings={DEFAULT_SITE_SETTINGS} />
-          <IntroSection />
-          <ServicesSection />
-          <FeaturedPropertiesSection properties={DEMO_PROPERTIES.slice(0, 3)} />
-          <WhyChooseSection />
-          <CategoriesSection />
+          <FeaturedPropertiesTicker properties={DEMO_PROPERTIES} />
           <section
             id="reels-showcase"
-            className="py-16 sm:py-24 border-t border-[#E2E8F0]/70"
+            className="py-16 sm:py-24 border-b border-[#E2E8F0]/70"
           >
             <div className="vv-wrap">
               <ReelsShowcase
@@ -87,6 +85,11 @@ export default function HomePage() {
               />
             </div>
           </section>
+          <IntroSection />
+          <ServicesSection />
+          <FeaturedPropertiesSection properties={DEMO_PROPERTIES.slice(0, 3)} />
+          <WhyChooseSection />
+          <CategoriesSection />
           <DiscoveryCTASection />
           <TestimonialsCarousel
             settings={DEFAULT_SITE_SETTINGS}

@@ -5,21 +5,43 @@ import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowUpRight, Compass, Eye, Handshake, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  Building2,
+  Compass,
+  Eye,
+  FileCheck2,
+  Handshake,
+  HardHat,
+  KeyRound,
+  Scale,
+  ScrollText,
+  ShieldCheck,
+} from "lucide-react";
 import { TextReveal } from "@/components/animations/TextReveal";
 import { ImageReveal } from "@/components/animations/ImageReveal";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import { AnimatedCounter } from "@/components/animations/AnimatedCounter";
 import { PropertyCard } from "@/components/properties/PropertyCard";
-import { SERVICES_DATA } from "@/lib/data/services-data";
+import { useLiveProperties } from "@/components/providers/LiveDataProvider";
+import { SERVICES_DATA, type ServiceItem } from "@/lib/data/services-data";
 import type { Property } from "@/types/database";
 import { cn } from "@/lib/utils/format";
 
 gsap.registerPlugin(ScrollTrigger);
 
+const SERVICE_CARD_ICONS: Record<ServiceItem["iconName"], typeof HardHat> = {
+  construction: HardHat,
+  lease: KeyRound,
+  approval: FileCheck2,
+  liaison: Scale,
+  registration: ScrollText,
+  pmc: Building2,
+};
+
 const MARQUEE_ITEMS = [
-  { label: "Brokerage Services", image: "/images/service-brokerage.jpg" },
+  { label: "Construction Services", image: "/images/service-construction.jpg" },
   { label: "Rent & Lease", image: "/images/service-lease.jpg" },
   { label: "DTCP & LPA Approvals", image: "/images/service-approval.jpg" },
   { label: "Legal Liaison", image: "/images/service-liaison.jpg" },
@@ -62,28 +84,28 @@ const CATEGORIES = [
   {
     title: "Residential Plots",
     subtitle: "Well-planned plotted layouts in growing Coimbatore neighbourhoods.",
-    href: "/projects/plots-and-villas?type=Residential+Plot",
+    href: "/projects/plots",
     image: "/images/plot-layout.jpg",
     index: "01",
   },
   {
     title: "Residential Houses",
     subtitle: "Independent family homes crafted for everyday comfort and privacy.",
-    href: "/projects/plots-and-villas?type=House",
+    href: "/properties?type=House",
     image: "/images/independent-house.jpg",
     index: "02",
   },
   {
     title: "Villas",
     subtitle: "Contemporary luxury residences with generous indoor-outdoor living.",
-    href: "/projects/plots-and-villas?type=Villa",
+    href: "/projects/villas",
     image: "/images/villa-duplex.jpg",
     index: "03",
   },
   {
     title: "Commercial Properties",
     subtitle: "High-visibility retail, studio, and office spaces along key corridors.",
-    href: "/projects/plots-and-villas?type=Commercial+Property",
+    href: "/properties?type=Commercial+Property",
     image: "/images/commercial-hub.jpg",
     index: "04",
   },
@@ -95,6 +117,61 @@ const CATEGORIES = [
     index: "05",
   },
 ];
+
+export function FeaturedPropertiesTicker({
+  properties,
+}: {
+  properties: Property[];
+}) {
+  const liveProperties = useLiveProperties(properties);
+  const featured = liveProperties.filter((p) => p.is_featured);
+  const baseList = featured.length > 0 ? featured : liveProperties;
+
+  if (baseList.length === 0) return null;
+
+  const halfTrack: Property[] = [];
+  while (halfTrack.length < 6) {
+    halfTrack.push(...baseList);
+  }
+
+  return (
+    <section
+      aria-label="Featured Properties Highlights"
+      className="py-5 sm:py-6 border-b border-[#E2E8F0]/70 bg-white overflow-hidden"
+    >
+      <div className="vv-marquee-wrap overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+        <div className="vv-marquee-track-ltr items-center gap-3.5">
+          {[...halfTrack, ...halfTrack].map((property, idx) => {
+            const cover =
+              property.cover_image_url ||
+              property.images?.[0]?.image_url ||
+              "/images/villa-duplex.jpg";
+            return (
+              <Link
+                key={`${property.id}-${idx}`}
+                href={`/properties/${property.slug}`}
+                className="group flex items-center gap-3.5 shrink-0 focus-visible:outline-2 focus-visible:outline-[#0284C7] rounded-full"
+              >
+                <span className="inline-flex h-14 items-center px-6 rounded-full border border-[#E2E8F0] bg-white text-[15px] font-medium text-[#111111] whitespace-nowrap transition-colors duration-200 group-hover:border-[#38BDF8] group-hover:text-[#0284C7]">
+                  {property.title}
+                </span>
+                <div className="relative h-14 w-28 rounded-full overflow-hidden border border-[#E2E8F0] shrink-0">
+                  <Image
+                    src={cover}
+                    alt={property.title}
+                    fill
+                    sizes="112px"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function IntroSection() {
   return (
@@ -130,9 +207,10 @@ export function IntroSection() {
               Coimbatore, Tamil Nadu.
             </p>
             <p className="text-[16px] leading-[1.65] text-[#737373]">
-              From brokerage, rent &amp; lease, and DTCP/LPA approvals to legal
-              liaison, deed registration, and property management consultancy,
-              our team brings structure and clarity at every step.
+              From turnkey construction, rent &amp; lease, and DTCP/LPA
+              approvals to legal liaison, deed registration, and property
+              management consultancy, our team brings structure and clarity at
+              every step.
             </p>
 
             <div className="grid grid-cols-2 gap-4 pt-2">
@@ -264,6 +342,7 @@ export function ServicesSection() {
             const isDark = mode === 0;
             const isSky = mode === 1;
             const isPhoto = mode === 2;
+            const ServiceIcon = SERVICE_CARD_ICONS[service.iconName];
 
             return (
               <Link
@@ -292,17 +371,27 @@ export function ServicesSection() {
                 )}
 
                 <div className="relative z-10 p-7 sm:p-8 flex-1 flex flex-col justify-between">
-                  {/* Top Index + Hairline Rule */}
+                  {/* Top Index + Service Icon + Hairline Rule */}
                   <div>
                     <div
                       className={cn(
-                        "pb-4 border-b text-[13px] font-medium tracking-[0.12em]",
+                        "pb-4 border-b text-[13px] font-medium tracking-[0.12em] flex items-center justify-between",
                         isSky
                           ? "border-[#090D12]/25 text-[#090D12]"
                           : "border-white/25 text-white/80"
                       )}
                     >
-                      {service.index}.
+                      <span>{service.index}.</span>
+                      <span
+                        className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full border",
+                          isSky
+                            ? "border-[#090D12]/20 bg-[#090D12]/10 text-[#090D12]"
+                            : "border-white/20 bg-white/10 text-[#38BDF8]"
+                        )}
+                      >
+                        <ServiceIcon className="h-4 w-4" />
+                      </span>
                     </div>
 
                     <h3 className="mt-6 text-[26px] sm:text-[28px] font-medium leading-[1.15] tracking-[-0.02em]">
@@ -382,10 +471,11 @@ export function FeaturedPropertiesSection({
   properties: Property[];
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const liveProperties = useLiveProperties(properties);
 
-  const featuredList = properties.filter((p) => p.is_featured);
+  const featuredList = liveProperties.filter((p) => p.is_featured);
   const displayProperties = (
-    featuredList.length > 0 ? featuredList : properties
+    featuredList.length > 0 ? featuredList : liveProperties
   ).slice(0, 3);
 
   useEffect(() => {
@@ -434,11 +524,11 @@ export function FeaturedPropertiesSection({
           </div>
 
           <MagneticButton
-            href="/projects/plots-and-villas"
+            href="/properties"
             variant="white-arrow"
             showArrowCircle
           >
-            View All Projects
+            View All Properties
           </MagneticButton>
         </div>
 
@@ -720,11 +810,18 @@ export function DiscoveryCTASection() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <MagneticButton
-                href="/projects/plots-and-villas"
+                href="/projects/plots"
                 variant="sky"
                 showArrowCircle={false}
               >
-                Explore Plots &amp; Villas
+                Explore Plots
+              </MagneticButton>
+              <MagneticButton
+                href="/projects/villas"
+                variant="white-arrow"
+                showArrowCircle
+              >
+                Explore Villas
               </MagneticButton>
               <MagneticButton
                 href="/projects/farmlands"

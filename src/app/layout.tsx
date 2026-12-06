@@ -6,6 +6,7 @@ import { LenisProvider } from "@/components/animations/LenisProvider";
 import { Preloader } from "@/components/animations/Preloader";
 import { ScrollProgress } from "@/components/navigation/ScrollProgress";
 import { SiteChrome } from "@/components/layout/SiteChrome";
+import { LiveDataProvider } from "@/components/providers/LiveDataProvider";
 import { getSiteSettings } from "@/lib/data/queries";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
 
@@ -67,7 +68,11 @@ export const metadata: Metadata = {
 
 async function ChromeLoader({ children }: { children: React.ReactNode }) {
   const settings = await getSiteSettings();
-  return <SiteChrome settings={settings}>{children}</SiteChrome>;
+  return (
+    <LiveDataProvider initialSettings={settings}>
+      <SiteChrome settings={settings}>{children}</SiteChrome>
+    </LiveDataProvider>
+  );
 }
 
 export default function RootLayout({

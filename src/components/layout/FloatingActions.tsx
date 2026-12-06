@@ -17,7 +17,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
     : null;
 
   const callButtonClass =
-    "relative flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0284C7] border-2 border-[#38BDF8] shadow-[0_10px_28px_rgba(56,189,248,0.34)] transition-colors duration-300 hover:bg-[#38BDF8] hover:text-white";
+    "relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white border-2 border-white shadow-[0_12px_30px_rgba(2,132,199,0.44)] transition-all duration-300 hover:from-[#0284C7] hover:to-[#0369A1] hover:scale-105";
 
   return (
     <>
@@ -80,7 +80,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           {telHref ? (
             <a
               href={telHref}
-              className="flex items-center justify-center gap-2 rounded-full bg-white text-[#0284C7] border border-[#38BDF8] py-3 text-sm font-medium"
+              className="flex items-center justify-center gap-2 rounded-full bg-[#0284C7] text-white border border-white py-3 text-sm font-medium shadow-sm"
             >
               <Phone className="h-4 w-4 vv-call-ring" />
               <span>Call us</span>
@@ -88,7 +88,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-2 rounded-full bg-white text-[#0284C7] border border-[#38BDF8] py-3 text-sm font-medium"
+              className="flex items-center justify-center gap-2 rounded-full bg-[#0284C7] text-white border border-white py-3 text-sm font-medium shadow-sm"
             >
               <Phone className="h-4 w-4 vv-call-ring" />
               <span>Call us</span>

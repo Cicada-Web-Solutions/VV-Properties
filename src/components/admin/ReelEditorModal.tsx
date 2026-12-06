@@ -8,6 +8,8 @@ import {
   type ReelCategory,
   type ReelSourceType,
 } from "@/types/database";
+import { firebaseRepo } from "@/lib/firebase/repository";
+import { uploadMediaAsset } from "@/lib/firebase/storage";
 
 interface ReelEditorModalProps {
   reel: Reel | null;
@@ -54,16 +56,8 @@ export function ReelEditorModal({
     setUploading(true);
     setError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("bucket", "reels-media");
-      const res = await fetch("/api/admin/upload", {
-        method: "POST",
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload failed");
-      onDone(data.url);
+      const uploaded = await uploadMediaAsset(file, "reels");
+      onDone(uploaded.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -77,35 +71,26 @@ export function ReelEditorModal({
     setError(null);
 
     try {
-      const res = await fetch(
-        isEditing ? `/api/admin/reels/${reel!.id}` : "/api/admin/reels",
+      await firebaseRepo.saveReel(
         {
-          method: isEditing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: title.trim(),
-            description: description.trim(),
-            category,
-            location: location.trim() || null,
-            source_type: sourceType,
-            instagram_url: instagramUrl.trim() || null,
-            video_url: videoUrl.trim() || null,
-            thumbnail_url: thumbnailUrl.trim(),
-            duration_label: durationLabel.trim() || null,
-            display_order: Number(displayOrder) || 0,
-            is_published: isPublished,
-          }),
-        }
+          title: title.trim(),
+          description: description.trim(),
+          category,
+          location: location.trim() || null,
+          source_type: sourceType,
+          instagram_url: instagramUrl.trim() || null,
+          video_url: videoUrl.trim() || null,
+          thumbnail_url: thumbnailUrl.trim(),
+          duration_label: durationLabel.trim() || null,
+          property_id: reel?.property_id ?? null,
+          display_order: Number(displayOrder) || 0,
+          is_published: isPublished,
+        },
+        isEditing ? reel!.id : undefined
       );
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to save reel.");
-        return;
-      }
       onSaved();
-    } catch {
-      setError("Network error while saving reel.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save reel.");
     } finally {
       setSaving(false);
     }

@@ -120,7 +120,23 @@ body {
   animation: vv-marquee 42s linear infinite;
 }
 
-.vv-marquee-wrap:hover .vv-marquee-track {
+@keyframes vv-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vv-marquee-track-ltr {
+  display: flex;
+  width: max-content;
+  animation: vv-marquee-ltr 42s linear infinite;
+}
+
+.vv-marquee-wrap:hover .vv-marquee-track,
+.vv-marquee-wrap:hover .vv-marquee-track-ltr {
   animation-play-state: paused;
 }
 
@@ -283,6 +299,7 @@ body {
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .vv-marquee-track,
+  .vv-marquee-track-ltr,
   .vv-pulse-ring,
   .vv-call-float,
   .vv-call-ring {

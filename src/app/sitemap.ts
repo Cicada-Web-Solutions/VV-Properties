@@ -32,7 +32,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     {
-      url: `${siteUrl}/projects/plots-and-villas`,
+      url: `${siteUrl}/projects/plots`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: `${siteUrl}/projects/villas`,
       lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.9,

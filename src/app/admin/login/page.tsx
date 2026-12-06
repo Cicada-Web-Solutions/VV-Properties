@@ -1,27 +1,55 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, Loader2, Lock } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Flame,
+  Loader2,
+  Lock,
+} from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
+import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/config";
+import {
+  setPreviewAdminSession,
+  signInAdminWithFirebase,
+  verifyAdminRole,
+} from "@/lib/firebase/auth";
 
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
-  const configured = isSupabaseConfigured();
+  const configured = isFirebaseConfigured;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     reason === "unauthorized"
-      ? "Your account does not have admin privileges. Set profiles.role = 'admin' in Supabase."
+      ? "Your Firebase account does not have admin privileges. Set role in custom claims or Firestore users/{uid}."
       : null
   );
+
+  useEffect(() => {
+    if (!configured) return;
+    const { auth } = getFirebaseServices();
+    if (!auth) return;
+
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!user) return;
+      const role = await verifyAdminRole(user);
+      if (role) {
+        const nextPath = searchParams.get("redirect") || "/admin";
+        router.replace(nextPath);
+      }
+    });
+    return () => unsub();
+  }, [configured, router, searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,50 +57,32 @@ function AdminLoginForm() {
 
     if (!configured) {
       setError(
-        "Supabase credentials are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local."
+        "Firebase environment keys are not configured yet. Add NEXT_PUBLIC_FIREBASE_* to .env.local or open Admin Preview Mode below."
       );
-      return;
-    }
-
-    const supabase = createClient();
-    if (!supabase) {
-      setError("Supabase client unavailable.");
       return;
     }
 
     setLoading(true);
     try {
-      const { data, error: signInError } =
-        await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-      if (signInError || !data.user) {
-        setError(signInError?.message || "Invalid login credentials.");
-        return;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (profile?.role !== "admin") {
-        await supabase.auth.signOut();
-        setError("This account is not authorized for the Admin Dashboard.");
-        return;
-      }
-
+      await signInAdminWithFirebase(email, password);
       const nextPath = searchParams.get("redirect") || "/admin";
       router.push(nextPath);
       router.refresh();
-    } catch {
-      setError("Unexpected authentication error. Please try again.");
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message.replace(/^Firebase:\s*/i, "")
+          : "Authentication failed. Please try again.";
+      setError(msg);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleEnterPreviewMode = () => {
+    setPreviewAdminSession(true);
+    const nextPath = searchParams.get("redirect") || "/admin";
+    router.push(nextPath);
   };
 
   return (
@@ -98,8 +108,9 @@ function AdminLoginForm() {
               />
             </div>
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#38BDF8]">
-                Protected Portal
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#38BDF8] flex items-center gap-1.5">
+                <Flame className="h-3.5 w-3.5" />
+                <span>Firebase Admin Portal</span>
               </p>
               <h1 className="text-2xl font-medium tracking-[-0.02em]">
                 Admin Sign In
@@ -108,17 +119,28 @@ function AdminLoginForm() {
           </div>
 
           {!configured && (
-            <div className="mb-6 rounded-2xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 p-4 text-sm text-[#E0F2FE]">
-              <p className="font-semibold text-[#38BDF8] mb-1">
-                Supabase Setup Required
-              </p>
-              <p className="text-xs leading-relaxed text-white/80">
-                Configure <code>.env.local</code> with your Supabase project URL
-                and keys, run{" "}
-                <code>supabase/migrations/001_initial_schema.sql</code>, and
-                promote your admin user in <code>public.profiles</code>. See{" "}
-                <code>supabase/README.md</code> for step-by-step instructions.
-              </p>
+            <div className="mb-6 rounded-2xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 p-4 text-sm text-[#E0F2FE] space-y-3">
+              <div>
+                <p className="font-semibold text-[#38BDF8] mb-1">
+                  Firebase Keys Pending (.env.local)
+                </p>
+                <p className="text-xs leading-relaxed text-white/80">
+                  Add <code>NEXT_PUBLIC_FIREBASE_*</code> keys from your
+                  Firebase project console into <code>.env.local</code> for live
+                  authentication and cloud persistence. Until then, you can
+                  open Admin Preview Mode to edit site settings, hero images,
+                  properties, reels, and enquiries with instant live sync on
+                  this browser.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleEnterPreviewMode}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white py-2.5 px-4 text-xs font-semibold transition-colors"
+              >
+                <span>Open Admin Portal (Preview Mode)</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 
@@ -135,7 +157,7 @@ function AdminLoginForm() {
                 htmlFor="admin-email"
                 className="block text-xs font-medium uppercase tracking-[0.12em] text-white/70 mb-1.5"
               >
-                Admin Email
+                Firebase Admin Email
               </label>
               <input
                 id="admin-email"
@@ -143,7 +165,7 @@ function AdminLoginForm() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@yourdomain.com"
+                placeholder="admin@vvproperties.in"
                 className="w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-[15px] text-white placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-[#38BDF8]"
               />
             </div>
@@ -169,17 +191,17 @@ function AdminLoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white py-3.5 text-[15px] font-medium transition-colors disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-white text-[#090D12] hover:bg-[#38BDF8] py-3.5 text-[15px] font-medium transition-colors disabled:opacity-50"
             >
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Signing in...</span>
+                  <span>Signing in with Firebase...</span>
                 </>
               ) : (
                 <>
                   <Lock className="h-4 w-4" />
-                  <span>Sign In to Dashboard</span>
+                  <span>Sign In with Firebase</span>
                 </>
               )}
             </button>
@@ -195,7 +217,7 @@ export default function AdminLoginPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#090D12] flex items-center justify-center text-white">
-          Loading Admin Portal...
+          Loading Firebase Admin Portal...
         </div>
       }
     >

@@ -10,6 +10,7 @@ import {
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { TextReveal } from "@/components/animations/TextReveal";
 import type { SiteSettings } from "@/types/database";
+import { useLiveSettings } from "@/components/providers/LiveDataProvider";
 
 export function TestimonialsCarousel({
   settings,
@@ -18,6 +19,7 @@ export function TestimonialsCarousel({
   settings: SiteSettings;
   initialReviews?: GoogleReviewsPayload;
 }) {
+  const liveSettings = useLiveSettings(settings);
   const [data, setData] = useState<GoogleReviewsPayload>(
     initialReviews ?? VERIFIED_GMB_REVIEWS
   );
@@ -90,7 +92,7 @@ export function TestimonialsCarousel({
               <ChevronRight className="h-5 w-5" />
             </button>
             <a
-              href={settings.google_business_url}
+              href={liveSettings.google_business_url}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#090D12] text-white px-5 py-3 text-sm font-medium hover:bg-[#0284C7] transition-colors"

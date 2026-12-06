@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { enquirySchema } from "@/lib/validations/schemas";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isFirebaseConfigured } from "@/lib/firebase/config";
+import { firebaseRepo } from "@/lib/firebase/repository";
 
 export async function POST(request: Request) {
   try {
@@ -18,21 +18,16 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured) {
       return NextResponse.json({
         ok: true,
         persisted: false,
-        message: "Preview mode: Supabase is not configured yet.",
+        message: "Preview mode: Firebase keys are not configured yet.",
       });
     }
 
-    const supabase = await createServerSupabaseClient();
-    if (!supabase) {
-      return NextResponse.json({ ok: true, persisted: false });
-    }
-
     const data = parsed.data;
-    const { error } = await supabase.from("enquiries").insert({
+    const result = await firebaseRepo.createEnquiry({
       name: data.name,
       phone: data.phone,
       email: data.email || null,
@@ -43,20 +38,15 @@ export async function POST(request: Request) {
       budget_range: data.budget_range || null,
       message: data.message || "",
       source_page: data.source_page || "/",
-      status: "New",
     });
 
-    if (error) {
-      return NextResponse.json(
-        { error: "Unable to save enquiry. Please verify database schema." },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({ ok: true, persisted: true }, { status: 201 });
+    return NextResponse.json(
+      { ok: true, id: result.id, persisted: result.persisted },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json(
-      { error: "Malformed request payload." },
+      { error: "Unable to process enquiry submission." },
       { status: 400 }
     );
   }

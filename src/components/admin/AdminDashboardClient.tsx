@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
   ExternalLink,
   Film,
@@ -14,11 +16,15 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  RotateCcw,
   Settings,
   Trash2,
   Upload,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { signOutAdmin } from "@/lib/firebase/auth";
+import { firebaseRepo } from "@/lib/firebase/repository";
+import { previewStore } from "@/lib/firebase/previewStore";
+import { uploadMediaAsset } from "@/lib/firebase/storage";
 import {
   ENQUIRY_STATUSES,
   type Enquiry,
@@ -33,6 +39,7 @@ import { ReelEditorModal } from "./ReelEditorModal";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
+  mode: "live" | "preview";
   initialProperties: Property[];
   initialReels: Reel[];
   initialEnquiries: Enquiry[];
@@ -43,6 +50,7 @@ type AdminTab = "overview" | "properties" | "reels" | "enquiries" | "settings";
 
 export function AdminDashboardClient({
   adminEmail,
+  mode,
   initialProperties,
   initialReels,
   initialEnquiries,
@@ -64,34 +72,22 @@ export function AdminDashboardClient({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const refreshData = async () => {
-    const [pRes, rRes, eRes, sRes] = await Promise.all([
-      fetch("/api/admin/properties"),
-      fetch("/api/admin/reels"),
-      fetch("/api/admin/enquiries"),
-      fetch("/api/admin/settings"),
-    ]);
-    if (pRes.ok) {
-      const d = await pRes.json();
-      setProperties(d.properties ?? []);
-    }
-    if (rRes.ok) {
-      const d = await rRes.json();
-      setReels(d.reels ?? []);
-    }
-    if (eRes.ok) {
-      const d = await eRes.json();
-      setEnquiries(d.enquiries ?? []);
-    }
-    if (sRes.ok) {
-      const d = await sRes.json();
-      if (d.settings) setSettings(d.settings);
-    }
+    const data = await firebaseRepo.fetchAllAdminData();
+    setProperties(data.properties);
+    setReels(data.reels);
+    setEnquiries(data.enquiries);
+    setSettings(data.settings);
     router.refresh();
   };
 
+  const handleResetPreviewData = async () => {
+    if (!confirm("Reset local preview properties, reels, and settings back to defaults?")) return;
+    previewStore.reset();
+    await refreshData();
+  };
+
   const handleLogout = async () => {
-    const supabase = createClient();
-    if (supabase) await supabase.auth.signOut();
+    await signOutAdmin();
     router.push("/admin/login");
     router.refresh();
   };
@@ -99,17 +95,23 @@ export function AdminDashboardClient({
   const deleteProperty = async (id: string) => {
     if (!confirm("Delete this property permanently?")) return;
     setBusyId(id);
-    await fetch(`/api/admin/properties/${id}`, { method: "DELETE" });
-    await refreshData();
-    setBusyId(null);
+    try {
+      await firebaseRepo.deleteProperty(id);
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const deleteReel = async (id: string) => {
     if (!confirm("Delete this reel?")) return;
     setBusyId(id);
-    await fetch(`/api/admin/reels/${id}`, { method: "DELETE" });
-    await refreshData();
-    setBusyId(null);
+    try {
+      await firebaseRepo.deleteReel(id);
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const updateEnquiry = async (
@@ -118,49 +120,54 @@ export function AdminDashboardClient({
     internal_notes: string
   ) => {
     setBusyId(id);
-    await fetch(`/api/admin/enquiries/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, internal_notes }),
-    });
-    await refreshData();
-    setBusyId(null);
+    try {
+      await firebaseRepo.updateEnquiry(id, status, internal_notes);
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const deleteEnquiry = async (id: string) => {
     if (!confirm("Delete this enquiry?")) return;
     setBusyId(id);
-    await fetch(`/api/admin/enquiries/${id}`, { method: "DELETE" });
-    await refreshData();
-    setBusyId(null);
+    try {
+      await firebaseRepo.deleteEnquiry(id);
+      await refreshData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
     setSettingsStatus(null);
-    const res = await fetch("/api/admin/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings),
-    });
-    setSavingSettings(false);
-    if (res.ok) {
-      setSettingsStatus("Settings updated successfully.");
+    try {
+      await firebaseRepo.saveSettings(settings);
+      setSettingsStatus(
+        mode === "live"
+          ? "Settings saved to Firebase Firestore and synced live."
+          : "Settings saved in Preview Mode and synced to your live frontend."
+      );
       router.refresh();
-    } else {
-      setSettingsStatus("Failed to save settings.");
+    } catch (err) {
+      setSettingsStatus(
+        err instanceof Error ? err.message : "Failed to save settings."
+      );
+    } finally {
+      setSavingSettings(false);
     }
   };
 
   const handleLogoUpload = async (file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("bucket", "brand-assets");
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (res.ok && data.url) {
-      setSettings((prev) => ({ ...prev, logo_url: data.url }));
+    try {
+      const uploaded = await uploadMediaAsset(file, "brand-assets");
+      setSettings((prev) => ({ ...prev, logo_url: uploaded.url }));
+    } catch (err) {
+      setSettingsStatus(
+        err instanceof Error ? err.message : "Logo upload failed."
+      );
     }
   };
 
@@ -174,26 +181,75 @@ export function AdminDashboardClient({
     "/images/cta-twilight.jpg",
   ];
 
+  const currentHeroSlides =
+    settings.hero_images && settings.hero_images.length > 0
+      ? settings.hero_images.slice(0, 7)
+      : HERO_DEFAULTS;
+
   const handleHeroImageUpload = async (index: number, file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("bucket", "brand-assets");
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (res.ok && data.url) {
+    try {
+      const uploaded = await uploadMediaAsset(file, "brand-assets");
       setSettings((prev) => {
-        const next = HERO_DEFAULTS.map((d, i) => prev.hero_images?.[i] ?? d);
-        next[index] = data.url;
-        return { ...prev, hero_images: next };
+        const base =
+          prev.hero_images && prev.hero_images.length > 0
+            ? [...prev.hero_images]
+            : [...HERO_DEFAULTS];
+        base[index] = uploaded.url;
+        return { ...prev, hero_images: base.slice(0, 7) };
       });
+    } catch (err) {
+      setSettingsStatus(
+        err instanceof Error ? err.message : "Hero image upload failed."
+      );
     }
   };
 
   const updateHeroImageUrl = (index: number, url: string) => {
     setSettings((prev) => {
-      const next = HERO_DEFAULTS.map((d, i) => prev.hero_images?.[i] ?? d);
-      next[index] = url;
-      return { ...prev, hero_images: next };
+      const base =
+        prev.hero_images && prev.hero_images.length > 0
+          ? [...prev.hero_images]
+          : [...HERO_DEFAULTS];
+      base[index] = url;
+      return { ...prev, hero_images: base.slice(0, 7) };
+    });
+  };
+
+  const moveHeroSlide = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    setSettings((prev) => {
+      const base =
+        prev.hero_images && prev.hero_images.length > 0
+          ? [...prev.hero_images]
+          : [...HERO_DEFAULTS];
+      if (target < 0 || target >= base.length) return prev;
+      const [item] = base.splice(index, 1);
+      base.splice(target, 0, item);
+      return { ...prev, hero_images: base };
+    });
+  };
+
+  const addHeroSlide = () => {
+    setSettings((prev) => {
+      const base =
+        prev.hero_images && prev.hero_images.length > 0
+          ? [...prev.hero_images]
+          : [...HERO_DEFAULTS];
+      if (base.length >= 7) return prev;
+      base.push(HERO_DEFAULTS[base.length % HERO_DEFAULTS.length]);
+      return { ...prev, hero_images: base };
+    });
+  };
+
+  const removeHeroSlide = (index: number) => {
+    setSettings((prev) => {
+      const base =
+        prev.hero_images && prev.hero_images.length > 0
+          ? [...prev.hero_images]
+          : [...HERO_DEFAULTS];
+      if (base.length <= 1) return prev;
+      base.splice(index, 1);
+      return { ...prev, hero_images: base };
     });
   };
 
@@ -236,6 +292,16 @@ export function AdminDashboardClient({
               <p className="text-[11px] text-[#38BDF8] truncate max-w-[150px]">
                 {adminEmail}
               </p>
+              <span
+                className={cn(
+                  "mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium",
+                  mode === "live"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-[#38BDF8]/20 text-[#38BDF8]"
+                )}
+              >
+                {mode === "live" ? "Firebase Live" : "Preview Sync"}
+              </span>
             </div>
           </div>
 
@@ -276,6 +342,16 @@ export function AdminDashboardClient({
             <ExternalLink className="h-4 w-4" />
             <span>View Live Site</span>
           </Link>
+          {mode === "preview" && (
+            <button
+              type="button"
+              onClick={handleResetPreviewData}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm text-white/75 hover:bg-white/10 hover:text-[#38BDF8]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>Reset Preview Data</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -831,59 +907,142 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            {/* Hero Carousel 7 Images */}
-            <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
-                  Homepage Hero Carousel (7 Images)
-                </p>
-                <p className="text-xs text-[#737373]">
-                  Upload or paste URLs for the 7 architectural photos shown in
-                  the homepage hero carousel.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[0, 1, 2, 3, 4, 5, 6].map((idx) => {
-                  const val = settings.hero_images?.[idx] ?? "";
-                  return (
-                    <div key={idx} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-[#737373]">
-                          Slide {idx + 1}
-                        </span>
-                        <label className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] cursor-pointer">
-                          <Upload className="h-3 w-3" />
-                          <span>Upload</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleHeroImageUpload(idx, f);
-                            }}
-                          />
-                        </label>
-                      </div>
-                      {val && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={val}
-                          alt={`Hero slide ${idx + 1}`}
-                          className="h-24 w-full rounded-xl object-cover border border-[#E2E8F0]"
-                        />
+            {/* Hero Carousel (Up to 7 Images, Order & Delay) */}
+            <div className="rounded-2xl border border-[#E2E8F0] p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
+                    Homepage Hero Carousel ({currentHeroSlides.length} / 7 Slides)
+                  </p>
+                  <p className="text-xs text-[#737373] mt-0.5">
+                    Add up to 7 architectural photos, reorder slides with arrows,
+                    upload or paste URLs, and control the auto-advance delay.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-1.5">
+                    <label
+                      htmlFor="hero-slide-delay"
+                      className="text-xs font-medium text-[#737373] whitespace-nowrap"
+                    >
+                      Slide Delay (sec):
+                    </label>
+                    <input
+                      id="hero-slide-delay"
+                      type="number"
+                      min={1.5}
+                      max={20}
+                      step={0.5}
+                      value={Number(
+                        ((settings.hero_slide_delay_ms ?? 4800) / 1000).toFixed(1)
                       )}
-                      <input
-                        value={val}
-                        onChange={(e) =>
-                          updateHeroImageUrl(idx, e.target.value)
+                      onChange={(e) => {
+                        const sec = Number(e.target.value);
+                        if (Number.isFinite(sec)) {
+                          setSettings((prev) => ({
+                            ...prev,
+                            hero_slide_delay_ms: Math.round(
+                              Math.min(20, Math.max(1.5, sec)) * 1000
+                            ),
+                          }));
                         }
-                        placeholder="/images/hero-villa.jpg"
-                        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-xs"
-                      />
+                      }}
+                      className="w-16 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-semibold text-[#111111]"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={addHeroSlide}
+                    disabled={currentHeroSlides.length >= 7}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-4 py-2 text-xs font-medium hover:bg-[#0284C7] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Slide ({currentHeroSlides.length}/7)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {currentHeroSlides.map((val, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FA]/60 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-full bg-[#090D12] text-white px-2.5 py-0.5 text-[11px] font-semibold">
+                        Order #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveHeroSlide(idx, -1)}
+                          disabled={idx === 0}
+                          aria-label={`Move slide ${idx + 1} earlier`}
+                          title="Move Earlier"
+                          className="h-6 w-6 rounded-md border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveHeroSlide(idx, 1)}
+                          disabled={idx === currentHeroSlides.length - 1}
+                          aria-label={`Move slide ${idx + 1} later`}
+                          title="Move Later"
+                          className="h-6 w-6 rounded-md border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeHeroSlide(idx)}
+                          disabled={currentHeroSlides.length <= 1}
+                          aria-label={`Remove slide ${idx + 1}`}
+                          title="Remove Slide"
+                          className="h-6 w-6 rounded-md border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 disabled:opacity-35"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
-                  );
-                })}
+
+                    {val && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={val}
+                        alt={`Hero slide ${idx + 1}`}
+                        className="h-24 w-full rounded-lg object-cover border border-[#E2E8F0] bg-white"
+                      />
+                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] cursor-pointer hover:underline">
+                        <Upload className="h-3 w-3" />
+                        <span>Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleHeroImageUpload(idx, f);
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    <input
+                      value={val}
+                      onChange={(e) =>
+                        updateHeroImageUrl(idx, e.target.value)
+                      }
+                      placeholder="/images/hero-villa.jpg"
+                      className="w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
