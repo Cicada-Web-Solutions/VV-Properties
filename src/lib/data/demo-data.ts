@@ -19,8 +19,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "/images/cta-twilight.jpg",
   ],
   hero_slide_delay_ms: 4800,
-  phone: "",
-  whatsapp_number: "",
+  phone: "+919994889221",
+  whatsapp_number: "+919994889221",
   email: "",
   office_address:
     "Gandhinagar, Saibaba Colony, Coimbatore, Tamil Nadu 641043",
@@ -29,8 +29,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   google_place_id: "",
   google_maps_embed_url:
     "https://www.google.com/maps?q=11.0337893,76.9532122&z=16&output=embed",
+  hidden_google_review_ids: [],
   gsc_site_url: "https://vvproperties.in/",
-  instagram_url: "",
+  instagram_url: "https://www.instagram.com/v.v_properties/",
   instagram_handle: "@v.v_properties",
   facebook_url: "",
   youtube_url: "",

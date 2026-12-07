@@ -42,9 +42,12 @@ export function ReelsShowcase({
 }: ReelsShowcaseProps) {
   const liveReels = useLiveReels(reels);
   const liveSettings = useLiveSettings(DEFAULT_SITE_SETTINGS);
-  const effectiveInstagramUrl = liveSettings.instagram_url || instagramUrl;
+  const effectiveInstagramUrl =
+    liveSettings.instagram_url?.trim() ||
+    instagramUrl?.trim() ||
+    DEFAULT_SITE_SETTINGS.instagram_url;
   const effectiveInstagramHandle =
-    liveSettings.instagram_handle || instagramHandle;
+    liveSettings.instagram_handle?.trim() || instagramHandle;
 
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [modalIndex, setModalIndex] = useState<number | null>(null);

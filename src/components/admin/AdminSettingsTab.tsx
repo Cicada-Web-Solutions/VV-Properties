@@ -87,7 +87,7 @@ export function AdminSettingsTab({
   const [newAccEmail, setNewAccEmail] = useState("");
   const [newAccPhone, setNewAccPhone] = useState("");
   const [newAccPassword, setNewAccPassword] = useState("");
-  const [newAccRole, setNewAccRole] = useState<AdminRole>("admin");
+  const [newAccRole, setNewAccRole] = useState<AdminRole>("super_admin");
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState<string | null>(null);
 

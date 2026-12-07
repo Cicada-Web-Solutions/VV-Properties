@@ -39,7 +39,11 @@ service cloud.firestore {
 
     function isPrimaryBootstrapAdmin() {
       return isAuthenticated()
-        && request.auth.uid == 'gP6ikMC5DiejRrAsnPlm1F8ZhUn2'
+        && request.auth.uid in [
+          'gP6ikMC5DiejRrAsnPlm1F8ZhUn2',
+          'KaXYB7MSmbZz8Ap8dXHg4Xf7he12',
+          'NTdKVmHs3ihlNmpO2deLFo7QDGZ2'
+        ]
         && !hasUserDoc();
     }
 
@@ -143,7 +147,7 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 6. Activity Logs (24h rolling plain-text logs)
+    // 6. Activity Logs (7-day rolling plain-text logs)
     // - Admin read/create/delete; immutable updates; validated public NEW_ENQUIRY create.
     match /activity_logs/{logId} {
       allow read, delete: if isAdmin();

@@ -379,10 +379,10 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
         : typeof data.heroSlideDelayMs === "number"
         ? data.heroSlideDelayMs
         : DEFAULT_SITE_SETTINGS.hero_slide_delay_ms ?? 4800,
-    phone: data.phone ?? data.contactPhone ?? DEFAULT_SITE_SETTINGS.phone,
+    phone: data.phone || data.contactPhone || DEFAULT_SITE_SETTINGS.phone,
     whatsapp_number:
-      data.whatsapp_number ??
-      data.whatsappNumber ??
+      data.whatsapp_number ||
+      data.whatsappNumber ||
       DEFAULT_SITE_SETTINGS.whatsapp_number,
     email: data.email ?? data.contactEmail ?? DEFAULT_SITE_SETTINGS.email,
     office_address:
@@ -404,17 +404,22 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
     google_maps_embed_url:
       data.google_maps_embed_url ||
       DEFAULT_SITE_SETTINGS.google_maps_embed_url,
+    hidden_google_review_ids: Array.isArray(data.hidden_google_review_ids)
+      ? data.hidden_google_review_ids.map(String)
+      : Array.isArray(data.hiddenGoogleReviewIds)
+      ? data.hiddenGoogleReviewIds.map(String)
+      : [],
     gsc_site_url:
       data.gsc_site_url ||
       data.gscSiteUrl ||
       DEFAULT_SITE_SETTINGS.gsc_site_url,
     instagram_url:
-      data.instagram_url ??
-      data.instagramUrl ??
+      data.instagram_url ||
+      data.instagramUrl ||
       DEFAULT_SITE_SETTINGS.instagram_url,
     instagram_handle:
-      data.instagram_handle ??
-      data.instagramHandle ??
+      data.instagram_handle ||
+      data.instagramHandle ||
       DEFAULT_SITE_SETTINGS.instagram_handle,
     facebook_url:
       data.facebook_url ?? data.facebookUrl ?? DEFAULT_SITE_SETTINGS.facebook_url,
@@ -1408,6 +1413,8 @@ export const firebaseRepo = {
         heroImages: finalSettings.hero_images,
         heroSlideDelayMs: finalSettings.hero_slide_delay_ms ?? 4800,
         gscSiteUrl: finalSettings.gsc_site_url ?? "",
+        hidden_google_review_ids: finalSettings.hidden_google_review_ids ?? [],
+        hiddenGoogleReviewIds: finalSettings.hidden_google_review_ids ?? [],
         logoUrl: finalSettings.logo_url,
         updatedAt: serverTimestamp(),
         updated_at: new Date().toISOString(),

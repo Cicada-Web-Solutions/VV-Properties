@@ -17,6 +17,7 @@ import {
   EyeOff,
   FileText,
   Film,
+  Globe,
   HardDrive,
   Images,
   LayoutDashboard,
@@ -41,7 +42,11 @@ import {
   shouldBypassImageOptimizer,
   uploadMediaAsset,
 } from "@/lib/firebase/storage";
-import { downloadTextFile } from "@/lib/firebase/logs";
+import { adminLogs, downloadTextFile } from "@/lib/firebase/logs";
+import {
+  VERIFIED_GMB_REVIEWS,
+  type GoogleReviewsPayload,
+} from "@/lib/data/google-reviews";
 import {
   deleteMediaLibraryItem,
   fetchMediaAndStorageStats,
@@ -200,6 +205,58 @@ export function AdminDashboardClient({
   });
   const [refreshingStorage, setRefreshingStorage] = useState(false);
   const [clearingStorage, setClearingStorage] = useState(false);
+  const [googleReviews, setGoogleReviews] =
+    useState<GoogleReviewsPayload>(VERIFIED_GMB_REVIEWS);
+  const [syncingGoogleReviews, setSyncingGoogleReviews] = useState(false);
+
+  const syncGoogleReviews = useCallback(
+    async (fresh = false) => {
+      setSyncingGoogleReviews(true);
+      try {
+        const params = new URLSearchParams();
+        if (settings.google_place_id?.trim()) {
+          params.set("placeId", settings.google_place_id.trim());
+        }
+        if (fresh) params.set("fresh", "1");
+        const qs = params.toString() ? `?${params.toString()}` : "";
+        const res = await fetch(`/api/google-reviews${qs}`);
+        if (res.ok) {
+          const payload = (await res.json()) as GoogleReviewsPayload;
+          if (payload && Array.isArray(payload.reviews)) {
+            setGoogleReviews(payload);
+            if (fresh) {
+              void adminLogs.append(
+                "GOOGLE_REVIEWS_SYNCED",
+                `Synced ${payload.reviews.length} reviews (${payload.source})`
+              );
+            }
+          }
+        }
+      } catch {
+        // Keep current snapshot on offline/network error
+      } finally {
+        setSyncingGoogleReviews(false);
+      }
+    },
+    [settings.google_place_id]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const placeParam = settings.google_place_id?.trim()
+      ? `?placeId=${encodeURIComponent(settings.google_place_id.trim())}`
+      : "";
+    void fetch(`/api/google-reviews${placeParam}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: GoogleReviewsPayload | null) => {
+        if (!active || !payload || !Array.isArray(payload.reviews)) return;
+        setGoogleReviews(payload);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [settings.google_place_id]);
 
   const loadStorageUsage = useCallback(async () => {
     setRefreshingStorage(true);
@@ -368,6 +425,40 @@ export function AdminDashboardClient({
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Failed to delete reel."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleGoogleReviewVisibility = async (
+    reviewId: string,
+    authorName: string
+  ) => {
+    setBusyId(reviewId);
+    setActionError(null);
+    const currentHidden = new Set(settings.hidden_google_review_ids ?? []);
+    const willHide = !currentHidden.has(reviewId);
+    if (willHide) currentHidden.add(reviewId);
+    else currentHidden.delete(reviewId);
+
+    const nextSettings: SiteSettings = {
+      ...settings,
+      hidden_google_review_ids: Array.from(currentHidden),
+    };
+    setSettingsState(nextSettings);
+
+    try {
+      await firebaseRepo.saveSettings(nextSettings);
+      await adminLogs.append(
+        willHide ? "GOOGLE_REVIEW_HIDDEN" : "GOOGLE_REVIEW_SHOWN",
+        `${authorName} (${reviewId})`
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update Google review visibility."
       );
     } finally {
       setBusyId(null);
@@ -1337,28 +1428,178 @@ export function AdminDashboardClient({
 
         {/* TESTIMONIALS */}
         {tab === "testimonials" && (
-          <div className="space-y-6">
+          <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-semibold">
-                  Client Testimonials
+                  Testimonials &amp; Google Reviews
                 </h1>
                 <p className="text-sm text-[#737373]">
-                  Create, edit, publish, or hide client reviews synced directly
-                  with the homepage carousel.
+                  Manage live Google reviews and custom client testimonials
+                  displayed on the homepage carousel.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditingTestimonial(null)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add Testimonial</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={syncingGoogleReviews}
+                  onClick={() => void syncGoogleReviews(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white text-[#111111] px-4 py-2.5 text-sm font-medium hover:border-[#38BDF8] transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 text-[#0284C7] ${
+                      syncingGoogleReviews ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>Sync from Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTestimonial(null)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Testimonial</span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {/* Live Synced Google Reviews Section */}
+            <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <Globe className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold text-[#111111]">
+                        Google Business Reviews ({googleReviews.reviews.length})
+                      </h2>
+                      <span className="rounded-full bg-[#E0F2FE] text-[#0284C7] px-2.5 py-0.5 text-[11px] font-medium">
+                        {googleReviews.rating.toFixed(1)} ★ ·{" "}
+                        {googleReviews.totalReviews} Google Reviews
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-0.5 text-[11px] font-medium border",
+                          googleReviews.source === "google_places_api"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-[#F4F7FA] text-[#737373] border-[#E2E8F0]"
+                        )}
+                      >
+                        {googleReviews.source === "google_places_api"
+                          ? "Live Google Places API"
+                          : "Synced Google Profile"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#737373] mt-0.5">
+                      Fetched directly from Google. Hide any review below to
+                      remove it from the public website carousel.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {googleReviews.reviews.map((rev) => {
+                  const isHidden = (
+                    settings.hidden_google_review_ids ?? []
+                  ).includes(rev.id);
+                  const initial = rev.authorName.trim().charAt(0).toUpperCase();
+                  return (
+                    <div
+                      key={rev.id}
+                      className={cn(
+                        "rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-opacity",
+                        isHidden
+                          ? "bg-[#F4F7FA]/70 border-amber-200 opacity-80"
+                          : "bg-[#F4F7FA]/40 border-[#E2E8F0]"
+                      )}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-0.5 text-[#F2B705]">
+                            {Array.from({ length: rev.rating }).map((_, idx) => (
+                              <Star key={idx} className="h-3.5 w-3.5 fill-current" />
+                            ))}
+                          </div>
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-0.5 text-[11px] font-medium border",
+                              isHidden
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            )}
+                          >
+                            {isHidden ? "Hidden" : "Visible"}
+                          </span>
+                        </div>
+
+                        <p className="text-sm text-[#111111] leading-relaxed line-clamp-4">
+                          &ldquo;{rev.text}&rdquo;
+                        </p>
+
+                        <div className="flex items-center gap-3 pt-2 border-t border-[#E2E8F0]">
+                          <span className="h-9 w-9 rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-xs flex items-center justify-center shrink-0">
+                            {initial || "G"}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#111111] truncate">
+                              {rev.authorName}
+                            </p>
+                            <p className="text-xs text-[#737373] truncate">
+                              {rev.relativeTime}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-[#0284C7]">
+                          Google
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === rev.id}
+                          onClick={() =>
+                            void toggleGoogleReviewVisibility(
+                              rev.id,
+                              rev.authorName
+                            )
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                            isHidden
+                              ? "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"
+                              : "border-amber-200 bg-white text-amber-700 hover:bg-amber-50"
+                          )}
+                        >
+                          {isHidden ? (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Show on Site</span>
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>Hide Review</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Firestore Client Testimonials Section */}
+            <div className="space-y-4">
+              <h2 className="text-base font-semibold text-[#111111]">
+                Custom Client Testimonials ({testimonials.length})
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {testimonials.map((t) => {
                 const initial = t.author_name.trim().charAt(0).toUpperCase();
                 return (
@@ -1463,12 +1704,13 @@ export function AdminDashboardClient({
               })}
 
               {testimonials.length === 0 && (
-                <div className="col-span-full rounded-2xl bg-white border border-[#E2E8F0] p-10 text-center text-sm text-[#737373]">
-                  No custom testimonials in Firestore yet. Click &ldquo;Add
-                  Testimonial&rdquo; to publish a client review on the homepage
-                  alongside verified Google reviews.
+                <div className="col-span-full rounded-2xl bg-white border border-[#E2E8F0] p-8 text-center text-sm text-[#737373]">
+                  No custom client testimonials added yet. Click &ldquo;Add
+                  Testimonial&rdquo; above if you want to feature extra client
+                  quotes alongside Google reviews.
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}
@@ -1539,7 +1781,7 @@ export function AdminDashboardClient({
           </div>
         )}
 
-        {/* ACTIVITY LOGS (IN-PAGE 24H) */}
+        {/* ACTIVITY LOGS (IN-PAGE 7 DAYS) */}
         {tab === "logs" && <AdminLogsTab onCleared={loadStorageUsage} />}
 
         {/* SETTINGS (ADMIN SETTINGS + SITE SETTINGS) */}

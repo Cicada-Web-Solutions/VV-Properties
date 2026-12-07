@@ -7,14 +7,16 @@ import type { SiteSettings } from "@/types/database";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
 
 export function FloatingActions({ settings }: { settings: SiteSettings }) {
+  const effectivePhone = settings.phone?.trim() || "+919994889221";
+  const effectiveWhatsapp =
+    settings.whatsapp_number?.trim() || effectivePhone || "+919994889221";
+
   const whatsappUrl = buildWhatsAppUrl(
-    settings.whatsapp_number,
+    effectiveWhatsapp,
     "Hello V.V Properties, I would like to know more about available properties in Coimbatore."
   );
 
-  const telHref = settings.phone
-    ? `tel:${settings.phone.replace(/\s+/g, "")}`
-    : null;
+  const telHref = `tel:${effectivePhone.replace(/\s+/g, "")}`;
 
   const callButtonClass =
     "relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#38BDF8] to-[#0284C7] text-white border-2 border-white shadow-[0_12px_30px_rgba(2,132,199,0.44)] transition-all duration-300 hover:from-[#0284C7] hover:to-[#0369A1] hover:scale-105";
@@ -33,7 +35,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
             <a
               href={telHref}
               aria-label="Call V.V Properties"
-              title={`Call ${settings.phone}`}
+              title={`Call ${effectivePhone}`}
               className={callButtonClass}
             >
               <Phone className="h-5 w-5 vv-call-ring" />

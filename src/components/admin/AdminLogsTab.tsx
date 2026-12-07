@@ -26,7 +26,7 @@ export function AdminLogsTab({
   const loadLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminLogs.fetchLast24Hours();
+      const res = await adminLogs.fetchLast7Days();
       setLines(res.lines);
       setPermissionDenied(res.permissionDenied);
     } finally {
@@ -36,7 +36,7 @@ export function AdminLogsTab({
 
   useEffect(() => {
     let active = true;
-    void adminLogs.fetchLast24Hours().then((res) => {
+    void adminLogs.fetchLast7Days().then((res) => {
       if (!active) return;
       setLines(res.lines);
       setPermissionDenied(res.permissionDenied);
@@ -58,17 +58,17 @@ export function AdminLogsTab({
   const handleExport = () => {
     const dateStamp = new Date().toISOString().slice(0, 10);
     const header = [
-      "V.V PROPERTIES — ADMIN ACTIVITY LOGS (LAST 24 HOURS)",
+      "V.V PROPERTIES — ADMIN ACTIVITY LOGS (LAST 7 DAYS)",
       `Exported: ${new Date().toISOString()}`,
       `Total Lines: ${filteredLines.length}`,
       "------------------------------------------------------------------------",
       "",
     ].join("\n");
     downloadTextFile(
-      `vv-properties-logs-${dateStamp}.txt`,
+      `vv-properties-logs-7d-${dateStamp}.txt`,
       header + displayedText + "\n"
     );
-    setStatusMessage("Exported last 24 hours logs as .txt file.");
+    setStatusMessage("Exported last 7 days logs as .txt file.");
   };
 
   const handleDeleteAll = async () => {
@@ -93,16 +93,16 @@ export function AdminLogsTab({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-semibold">
-          Activity Logs (Last 24 Hours)
+          Activity Logs (Last 7 Days)
         </h1>
         <p className="text-sm text-[#737373]">
-          Plain-text log entries stored automatically for the last 1 day.
+          Plain-text log entries retained automatically for the last 7 days.
         </p>
       </div>
 
       {permissionDenied && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-          Showing local browser 24h logs. Ensure{" "}
+          Showing local browser 7-day logs. Ensure{" "}
           <code>admin-portal/backend/firestore.rules</code> is published in
           Firebase Console for shared Firestore <code>activity_logs</code>.
         </div>
@@ -179,8 +179,8 @@ export function AdminLogsTab({
       {/* Plain Text Viewer */}
       <div className="rounded-2xl bg-[#090D12] text-[#E2E8F0] border border-white/10 overflow-hidden shadow-lg">
         <div className="px-5 py-3 border-b border-white/10 flex items-center justify-between text-xs text-white/60">
-          <span className="font-mono">vv-properties-24h.txt</span>
-          <span>Plain text format · Last 24h</span>
+          <span className="font-mono">vv-properties-7d.txt</span>
+          <span>Plain text format · Last 7 days</span>
         </div>
 
         {loading ? (
@@ -190,7 +190,7 @@ export function AdminLogsTab({
           </div>
         ) : filteredLines.length === 0 ? (
           <div className="p-12 text-center text-sm text-white/50 font-mono">
-            No activity logs recorded in the last 24 hours.
+            No activity logs recorded in the last 7 days.
           </div>
         ) : (
           <pre className="p-5 text-xs sm:text-[13px] leading-relaxed font-mono overflow-x-auto max-h-[65vh] overflow-y-auto whitespace-pre-wrap break-words">

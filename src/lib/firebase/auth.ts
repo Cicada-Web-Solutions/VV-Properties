@@ -16,12 +16,17 @@ import type { AdminRole } from "@/types/database";
 export const ADMIN_PREVIEW_SESSION_KEY = "vv_admin_preview_session";
 
 /**
- * Verified primary admin UID discovered from existing production Firestore
- * `media_library.uploadedBy` records in project `v-v-properties`.
+ * Verified primary admin UIDs (all 3 equal-privilege super admins).
  * Used strictly as a one-time bootstrap safeguard if `users/{uid}` has not
- * yet been created so the primary admin is never locked out during rule rollout.
+ * yet been created so none of the 3 core admins can be locked out.
  */
-export const PRIMARY_BOOTSTRAP_ADMIN_UID = "gP6ikMC5DiejRrAsnPlm1F8ZhUn2";
+export const PRIMARY_BOOTSTRAP_ADMIN_UIDS = [
+  "gP6ikMC5DiejRrAsnPlm1F8ZhUn2", // cicadawebsolutions@gmail.com
+  "KaXYB7MSmbZz8Ap8dXHg4Xf7he12", // paulvictor5233@gmail.com
+  "NTdKVmHs3ihlNmpO2deLFo7QDGZ2", // sarnknth16@gmail.com
+] as const;
+
+export const PRIMARY_BOOTSTRAP_ADMIN_UID = PRIMARY_BOOTSTRAP_ADMIN_UIDS[0];
 
 export function isPreviewModeAllowed(): boolean {
   return !isFirebaseConfigured && !isProductionBuild;
@@ -122,8 +127,10 @@ export async function verifyAdminRoleDetailed(
     // Ignore token claim lookup errors
   }
 
-  // 3. One-time zero-lockout bootstrap ONLY for the verified primary admin UID
-  if (user.uid === PRIMARY_BOOTSTRAP_ADMIN_UID) {
+  // 3. One-time zero-lockout bootstrap ONLY for the 3 verified core admin UIDs
+  if (
+    (PRIMARY_BOOTSTRAP_ADMIN_UIDS as readonly string[]).includes(user.uid)
+  ) {
     let bootstrappedDoc = false;
     if (db) {
       try {

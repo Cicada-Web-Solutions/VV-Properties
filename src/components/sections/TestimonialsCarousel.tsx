@@ -42,7 +42,10 @@ export function TestimonialsCarousel({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/google-reviews")
+    const placeParam = liveSettings.google_place_id?.trim()
+      ? `?placeId=${encodeURIComponent(liveSettings.google_place_id.trim())}`
+      : "";
+    fetch(`/api/google-reviews${placeParam}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: GoogleReviewsPayload | null) => {
         if (!cancelled && payload && payload.reviews?.length > 0) {
@@ -53,15 +56,17 @@ export function TestimonialsCarousel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveSettings.google_place_id]);
 
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "start",
     loop: true,
   });
 
-  // Merge published Firestore testimonials ahead of verified Google reviews
-  // so admin edits/additions appear immediately on the homepage carousel.
+  // Merge published Firestore testimonials ahead of visible Google reviews
+  // so admin edits/additions and hide toggles sync live to the homepage carousel.
+  const hiddenGoogleIds = new Set(liveSettings.hidden_google_review_ids ?? []);
+
   const firestoreCards: DisplayReviewCard[] = liveTestimonials.map((t) => ({
     id: `testimonial-${t.id}`,
     authorName: t.author_name,
@@ -72,15 +77,17 @@ export function TestimonialsCarousel({
     avatarUrl: t.avatar_url,
   }));
 
-  const googleCards: DisplayReviewCard[] = data.reviews.map((item) => ({
-    id: item.id,
-    authorName: item.authorName,
-    rating: item.rating,
-    subtitle: item.relativeTime,
-    text: item.text,
-    badge: "Google",
-    avatarUrl: null,
-  }));
+  const googleCards: DisplayReviewCard[] = data.reviews
+    .filter((item) => !hiddenGoogleIds.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      authorName: item.authorName,
+      rating: item.rating,
+      subtitle: item.relativeTime,
+      text: item.text,
+      badge: "Google",
+      avatarUrl: null,
+    }));
 
   const displayCards: DisplayReviewCard[] = [...firestoreCards, ...googleCards];
 

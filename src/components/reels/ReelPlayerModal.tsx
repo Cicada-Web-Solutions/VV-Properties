@@ -169,18 +169,19 @@ export function ReelPlayerModal({
                 )}
 
                 <div className="mt-6 flex flex-wrap gap-3">
-                  {reel.instagram_url && (
-                    <a
-                      href={reel.instagram_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white px-5 py-2.5 text-sm font-medium hover:opacity-95 transition-opacity"
-                    >
-                      <InstagramIcon className="h-4 w-4" />
-                      <span>Open on Instagram</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+                  <a
+                    href={
+                      reel.instagram_url ||
+                      "https://www.instagram.com/v.v_properties/"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white px-5 py-2.5 text-sm font-medium hover:opacity-95 transition-opacity"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                    <span>Open on Instagram</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
                   <Link
                     href="/contact"
                     onClick={onClose}

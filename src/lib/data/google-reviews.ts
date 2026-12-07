@@ -12,6 +12,7 @@ export interface GoogleReviewsPayload {
   totalReviews: number;
   reviews: GoogleReviewItem[];
   source: "google_places_api" | "google_business_snapshot";
+  fetchedAt?: string;
 }
 
 /**
@@ -67,36 +68,46 @@ export const VERIFIED_GMB_REVIEWS: GoogleReviewsPayload = {
  * and a Place ID are configured; falls back gracefully to verified GMB reviews.
  */
 export async function getGoogleReviews(
-  placeIdOverride?: string
+  placeIdOverride?: string,
+  bypassCache = false
 ): Promise<GoogleReviewsPayload> {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   const placeId = placeIdOverride?.trim() || process.env.GOOGLE_PLACE_ID?.trim();
+  const fetchedAt = new Date().toISOString();
 
   if (!apiKey || !placeId) {
-    return VERIFIED_GMB_REVIEWS;
+    return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
   }
 
   try {
     const res = await fetch(
       `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
-      {
-        headers: {
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "rating,userRatingCount,reviews",
-        },
-        next: { revalidate: 3600 },
-      }
+      bypassCache
+        ? {
+            headers: {
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-FieldMask": "rating,userRatingCount,reviews",
+            },
+            cache: "no-store",
+          }
+        : {
+            headers: {
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-FieldMask": "rating,userRatingCount,reviews",
+            },
+            next: { revalidate: 3600 },
+          }
     );
 
     if (!res.ok) {
-      return VERIFIED_GMB_REVIEWS;
+      return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
     }
 
     const data = await res.json();
     const rawReviews = Array.isArray(data.reviews) ? data.reviews : [];
 
     if (rawReviews.length === 0) {
-      return VERIFIED_GMB_REVIEWS;
+      return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
     }
 
     const mapped: GoogleReviewItem[] = rawReviews.map(
@@ -130,8 +141,9 @@ export async function getGoogleReviews(
           : mapped.length,
       reviews: mapped.filter((r) => r.text.trim().length > 0),
       source: "google_places_api",
+      fetchedAt,
     };
   } catch {
-    return VERIFIED_GMB_REVIEWS;
+    return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
   }
 }
