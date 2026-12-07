@@ -1,29 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  CheckCircle2,
   ChevronDown,
   KeyRound,
   Loader2,
   Mail,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Upload,
   UserCheck,
   UserPlus,
+  Users,
 } from "lucide-react";
 import {
   changeCurrentAdminPassword,
   createNewAdminAccount,
+  ensureCurrentAdminUserDoc,
+  listTeamAdminAccounts,
   loadCurrentAdminProfile,
   sendAdminPasswordReset,
   updateCurrentAdminProfile,
+  updateTeamAdminAccount,
 } from "@/lib/firebase/adminAccountService";
-import { uploadMediaAsset } from "@/lib/firebase/storage";
-import type { SiteSettings } from "@/types/database";
+import {
+  isTemporaryBlobUrl,
+  uploadMediaAsset,
+} from "@/lib/firebase/storage";
+import type { AdminRole, AdminTeamMember, SiteSettings } from "@/types/database";
 
 interface AdminSettingsTabProps {
   adminEmail: string;
+  adminRole: AdminRole;
   settings: SiteSettings;
   setSettings: React.Dispatch<React.SetStateAction<SiteSettings>>;
   savingSettings: boolean;
@@ -34,6 +44,7 @@ interface AdminSettingsTabProps {
 
 export function AdminSettingsTab({
   adminEmail,
+  adminRole,
   settings,
   setSettings,
   savingSettings,
@@ -41,14 +52,26 @@ export function AdminSettingsTab({
   onSaveSiteSettings,
   onUploadLogo,
 }: AdminSettingsTabProps) {
-  // Admin profile state
+  const isSuperAdmin = adminRole === "super_admin";
+
+  // Admin profile & security readiness state
+  const [uid, setUid] = useState("");
+  const [hasFirestoreDoc, setHasFirestoreDoc] = useState(true);
+  const [verifyingDoc, setVerifyingDoc] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<"super_admin" | "admin">("super_admin");
+  const [role, setRole] = useState<AdminRole>(adminRole);
   const [photoUrl, setPhotoUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState(0);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
+
+  // Team directory state (super_admin management)
+  const [teamMembers, setTeamMembers] = useState<AdminTeamMember[]>([]);
+  const [teamLoading, setTeamLoading] = useState(true);
+  const [teamBusyUid, setTeamBusyUid] = useState<string | null>(null);
+  const [teamStatus, setTeamStatus] = useState<string | null>(null);
 
   // Password change & reset state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -64,35 +87,80 @@ export function AdminSettingsTab({
   const [newAccEmail, setNewAccEmail] = useState("");
   const [newAccPhone, setNewAccPhone] = useState("");
   const [newAccPassword, setNewAccPassword] = useState("");
-  const [newAccRole, setNewAccRole] = useState<"super_admin" | "admin">(
-    "super_admin"
-  );
+  const [newAccRole, setNewAccRole] = useState<AdminRole>("admin");
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState<string | null>(null);
 
   // Collapsible Site Settings drawer
   const [showSiteSettings, setShowSiteSettings] = useState(false);
 
+  const loadTeam = useCallback(async () => {
+    setTeamLoading(true);
+    try {
+      const members = await listTeamAdminAccounts();
+      setTeamMembers(members);
+    } catch {
+      // Non-fatal if rules haven't allowed listing users yet
+    } finally {
+      setTeamLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     void loadCurrentAdminProfile().then((prof) => {
       if (!active || !prof) return;
+      setUid(prof.uid);
+      setHasFirestoreDoc(prof.hasFirestoreDoc);
       setDisplayName(prof.displayName);
       setPhone(prof.phone);
       setRole(prof.role);
       setPhotoUrl(prof.photoUrl);
       if (prof.email) setResetEmail(prof.email);
     });
+    void listTeamAdminAccounts()
+      .then((members) => {
+        if (active) setTeamMembers(members);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setTeamLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
 
-  const handleProfilePhotoUpload = async (file: File) => {
-    setUploadingPhoto(true);
+  const handleEnsureAdminDoc = async () => {
+    setVerifyingDoc(true);
     setProfileStatus(null);
     try {
-      const uploaded = await uploadMediaAsset(file, "brand-assets");
+      const prof = await ensureCurrentAdminUserDoc();
+      setHasFirestoreDoc(prof.hasFirestoreDoc);
+      setRole(prof.role);
+      setProfileStatus(
+        `Verified Firestore users/${prof.uid} (${prof.role}, active). It is safe to publish hardened firestore.rules.`
+      );
+      await loadTeam();
+    } catch (err) {
+      setProfileStatus(
+        err instanceof Error
+          ? err.message
+          : "Could not verify users/{uid} document."
+      );
+    } finally {
+      setVerifyingDoc(false);
+    }
+  };
+
+  const handleProfilePhotoUpload = async (file: File) => {
+    setUploadingPhoto(true);
+    setPhotoProgress(0);
+    setProfileStatus(null);
+    try {
+      const uploaded = await uploadMediaAsset(file, "avatars", (pct) =>
+        setPhotoProgress(pct)
+      );
       setPhotoUrl(uploaded.url);
     } catch (err) {
       setProfileStatus(
@@ -100,21 +168,28 @@ export function AdminSettingsTab({
       );
     } finally {
       setUploadingPhoto(false);
+      setPhotoProgress(0);
     }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTemporaryBlobUrl(photoUrl)) {
+      setProfileStatus("Temporary blob: URLs cannot be saved.");
+      return;
+    }
     setSavingProfile(true);
     setProfileStatus(null);
     try {
       await updateCurrentAdminProfile({
         displayName,
         phone,
-        role,
+        role: isSuperAdmin ? role : adminRole,
         photoUrl,
       });
+      setHasFirestoreDoc(true);
       setProfileStatus("Admin profile saved successfully.");
+      await loadTeam();
     } catch (err) {
       setProfileStatus(
         err instanceof Error ? err.message : "Unable to update admin profile."
@@ -160,7 +235,9 @@ export function AdminSettingsTab({
       setPasswordStatus(`Password reset email sent to ${resetEmail.trim()}.`);
     } catch (err) {
       setPasswordStatus(
-        err instanceof Error ? err.message : "Could not send password reset email."
+        err instanceof Error
+          ? err.message
+          : "Could not send password reset email."
       );
     } finally {
       setSendingReset(false);
@@ -169,6 +246,10 @@ export function AdminSettingsTab({
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSuperAdmin) {
+      setAccountStatus("Only Super Admins can create new admin accounts.");
+      return;
+    }
     setAccountStatus(null);
     if (newAccPassword.length < 6) {
       setAccountStatus("Account password must be at least 6 characters.");
@@ -184,18 +265,64 @@ export function AdminSettingsTab({
         role: newAccRole,
       });
       setAccountStatus(
-        `Created ${newAccRole === "super_admin" ? "Super Admin" : "Admin"} account for ${newAccEmail.trim()}.`
+        `Created ${
+          newAccRole === "super_admin" ? "Super Admin" : "Admin"
+        } account for ${newAccEmail.trim()}.`
       );
       setNewAccName("");
       setNewAccEmail("");
       setNewAccPhone("");
       setNewAccPassword("");
+      await loadTeam();
     } catch (err) {
       setAccountStatus(
         err instanceof Error ? err.message : "Unable to create account."
       );
     } finally {
       setCreatingAccount(false);
+    }
+  };
+
+  const handleToggleMemberActive = async (member: AdminTeamMember) => {
+    if (!isSuperAdmin) return;
+    setTeamBusyUid(member.uid);
+    setTeamStatus(null);
+    try {
+      await updateTeamAdminAccount(member.uid, { isActive: !member.isActive });
+      setTeamStatus(
+        `${member.email || member.uid} is now ${
+          !member.isActive ? "Active" : "Suspended"
+        }.`
+      );
+      await loadTeam();
+    } catch (err) {
+      setTeamStatus(
+        err instanceof Error ? err.message : "Unable to update team member."
+      );
+    } finally {
+      setTeamBusyUid(null);
+    }
+  };
+
+  const handleChangeMemberRole = async (
+    member: AdminTeamMember,
+    nextRole: AdminRole
+  ) => {
+    if (!isSuperAdmin) return;
+    setTeamBusyUid(member.uid);
+    setTeamStatus(null);
+    try {
+      await updateTeamAdminAccount(member.uid, { role: nextRole });
+      setTeamStatus(
+        `Updated ${member.email || member.uid} role to ${nextRole}.`
+      );
+      await loadTeam();
+    } catch (err) {
+      setTeamStatus(
+        err instanceof Error ? err.message : "Unable to update role."
+      );
+    } finally {
+      setTeamBusyUid(null);
     }
   };
 
@@ -207,10 +334,54 @@ export function AdminSettingsTab({
       <div>
         <h1 className="text-2xl sm:text-3xl font-semibold">Admin Settings</h1>
         <p className="text-sm text-[#737373]">
-          Manage your administrator profile, passwords, new admin accounts, and
-          website links.
+          Manage your administrator profile, security record, passwords, team
+          accounts, and website links.
         </p>
       </div>
+
+      {/* Security & RBAC Readiness Check */}
+      {uid && (
+        <div
+          className={`rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4 ${
+            hasFirestoreDoc
+              ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+              : "bg-amber-50 border-amber-300 text-amber-950"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            {hasFirestoreDoc ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            )}
+            <div className="text-xs space-y-1">
+              <p className="font-semibold text-sm">
+                {hasFirestoreDoc
+                  ? "Admin Security Record Verified"
+                  : "Action Needed Before Publishing Tightened Security Rules"}
+              </p>
+              <p>
+                Firebase UID: <code className="font-mono">{uid}</code> · Role:{" "}
+                <strong>{adminRole}</strong> · Firestore{" "}
+                <code>users/{uid}</code>:{" "}
+                <strong>{hasFirestoreDoc ? "Active" : "Not created yet"}</strong>
+              </p>
+            </div>
+          </div>
+
+          {!hasFirestoreDoc && (
+            <button
+              type="button"
+              disabled={verifyingDoc}
+              onClick={handleEnsureAdminDoc}
+              className="inline-flex items-center gap-2 rounded-full bg-[#090D12] text-white px-4 py-2 text-xs font-medium hover:bg-[#0284C7] transition-colors disabled:opacity-50"
+            >
+              {verifyingDoc && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>Create &amp; Verify Admin Record</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 1. Admin Profile Settings */}
       <form
@@ -224,7 +395,7 @@ export function AdminSettingsTab({
           <div>
             <h2 className="text-lg font-semibold">Admin Profile</h2>
             <p className="text-xs text-[#737373]">
-              Signed in as {adminEmail}
+              Signed in as {adminEmail} ({adminRole})
             </p>
           </div>
         </div>
@@ -255,10 +426,15 @@ export function AdminSettingsTab({
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              <span>Upload Profile Picture</span>
+              <span>
+                {uploadingPhoto
+                  ? `Uploading (${photoProgress}%)...`
+                  : "Upload Profile Picture"}
+              </span>
               <input
                 type="file"
                 accept="image/*"
+                disabled={uploadingPhoto}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -302,14 +478,13 @@ export function AdminSettingsTab({
           </div>
           <div>
             <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Role
+              Role {!isSuperAdmin ? "(Managed by Super Admin)" : ""}
             </label>
             <select
               value={role}
-              onChange={(e) =>
-                setRole(e.target.value as "super_admin" | "admin")
-              }
-              className={inputCls}
+              disabled={!isSuperAdmin}
+              onChange={(e) => setRole(e.target.value as AdminRole)}
+              className={`${inputCls} disabled:opacity-60`}
             >
               <option value="super_admin">Super Admin</option>
               <option value="admin">Admin</option>
@@ -319,10 +494,12 @@ export function AdminSettingsTab({
 
         <button
           type="submit"
-          disabled={savingProfile}
-          className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-6 py-2.5 text-sm font-medium transition-colors"
+          disabled={savingProfile || uploadingPhoto}
+          className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-6 py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
         >
-          {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
+          {(savingProfile || uploadingPhoto) && (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          )}
           <span>Save Admin Profile</span>
         </button>
       </form>
@@ -426,106 +603,203 @@ export function AdminSettingsTab({
         </div>
       </div>
 
-      {/* 3. Create New Admin Account */}
-      <form
-        onSubmit={handleCreateAccount}
-        className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-5"
-      >
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center">
-            <UserPlus className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold">Create New Admin Account</h2>
-            <p className="text-xs text-[#737373]">
-              Provision a new Firebase admin login without signing out your
-              current session.
-            </p>
-          </div>
-        </div>
+      {/* 3. Team Admin Accounts Directory & Provisioning (Super Admin Only for mutations) */}
+      {isSuperAdmin && (
+        <>
+          <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center">
+                  <Users className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">Team Admin Accounts</h2>
+                  <p className="text-xs text-[#737373]">
+                    Manage roles and active/suspended access enforced by
+                    Firestore Security Rules.
+                  </p>
+                </div>
+              </div>
+              {teamLoading && (
+                <Loader2 className="h-4 w-4 animate-spin text-[#0284C7]" />
+              )}
+            </div>
 
-        {accountStatus && (
-          <p className="rounded-xl bg-[#E0F2FE] text-[#090D12] px-4 py-2.5 text-sm">
-            {accountStatus}
-          </p>
-        )}
+            {teamStatus && (
+              <p className="rounded-xl bg-[#E0F2FE] text-[#090D12] px-4 py-2.5 text-sm">
+                {teamStatus}
+              </p>
+            )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Full Name
-            </label>
-            <input
-              required
-              value={newAccName}
-              onChange={(e) => setNewAccName(e.target.value)}
-              placeholder="Admin Name"
-              className={inputCls}
-            />
+            {teamMembers.length === 0 ? (
+              <p className="text-xs text-[#737373]">
+                No team user records found in Firestore <code>users</code>{" "}
+                collection yet. Save your profile above to initialize your
+                primary admin record.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0]">
+                {teamMembers.map((member) => {
+                  const isSelf = member.uid === uid;
+                  return (
+                    <div
+                      key={member.uid}
+                      className="py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-[#111111]">
+                          {member.displayName}{" "}
+                          {isSelf && (
+                            <span className="text-[11px] text-[#0284C7]">
+                              (You)
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-[#737373]">
+                          {member.email} ·{" "}
+                          <span className="font-mono text-[11px]">
+                            {member.uid}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={member.role}
+                          disabled={teamBusyUid === member.uid || isSelf}
+                          onChange={(e) =>
+                            void handleChangeMemberRole(
+                              member,
+                              e.target.value as AdminRole
+                            )
+                          }
+                          className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-2.5 py-1.5 text-xs font-medium disabled:opacity-60"
+                        >
+                          <option value="super_admin">Super Admin</option>
+                          <option value="admin">Admin</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={teamBusyUid === member.uid || isSelf}
+                          onClick={() => void handleToggleMemberActive(member)}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                            member.isActive
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200"
+                              : "border-red-200 bg-red-50 text-red-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200"
+                          }`}
+                        >
+                          {member.isActive ? "Active" : "Suspended"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Email Address *
-            </label>
-            <input
-              type="email"
-              required
-              value={newAccEmail}
-              onChange={(e) => setNewAccEmail(e.target.value)}
-              placeholder="newadmin@vvproperties.in"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Contact Number
-            </label>
-            <input
-              value={newAccPhone}
-              onChange={(e) => setNewAccPhone(e.target.value)}
-              placeholder="+91 ..."
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Password (min 6 chars) *
-            </label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={newAccPassword}
-              onChange={(e) => setNewAccPassword(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Role
-            </label>
-            <select
-              value={newAccRole}
-              onChange={(e) =>
-                setNewAccRole(e.target.value as "super_admin" | "admin")
-              }
-              className={inputCls}
+
+          <form
+            onSubmit={handleCreateAccount}
+            className="rounded-2xl bg-white border border-[#E2E8F0] p-6 space-y-5"
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center">
+                <UserPlus className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold">
+                  Create New Admin Account
+                </h2>
+                <p className="text-xs text-[#737373]">
+                  Provision a new Firebase admin login without signing out your
+                  current session.
+                </p>
+              </div>
+            </div>
+
+            {accountStatus && (
+              <p className="rounded-xl bg-[#E0F2FE] text-[#090D12] px-4 py-2.5 text-sm">
+                {accountStatus}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Full Name
+                </label>
+                <input
+                  required
+                  value={newAccName}
+                  onChange={(e) => setNewAccName(e.target.value)}
+                  placeholder="Admin Name"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newAccEmail}
+                  onChange={(e) => setNewAccEmail(e.target.value)}
+                  placeholder="newadmin@vvproperties.in"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Contact Number
+                </label>
+                <input
+                  value={newAccPhone}
+                  onChange={(e) => setNewAccPhone(e.target.value)}
+                  placeholder="+91 ..."
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Password (min 6 chars) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newAccPassword}
+                  onChange={(e) => setNewAccPassword(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Role
+                </label>
+                <select
+                  value={newAccRole}
+                  onChange={(e) => setNewAccRole(e.target.value as AdminRole)}
+                  className={inputCls}
+                >
+                  <option value="super_admin">Super Admin</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingAccount}
+              className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-6 py-2.5 text-sm font-medium transition-colors"
             >
-              <option value="super_admin">Super Admin</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={creatingAccount}
-          className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-6 py-2.5 text-sm font-medium transition-colors"
-        >
-          {creatingAccount && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>Create Admin Account</span>
-        </button>
-      </form>
+              {creatingAccount && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>Create Admin Account</span>
+            </button>
+          </form>
+        </>
+      )}
 
       {/* 4. Compact Collapsible Site Settings Drawer */}
       <div className="rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden">

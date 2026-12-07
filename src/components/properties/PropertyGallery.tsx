@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 interface GalleryImage {
   id: string;
@@ -34,7 +35,8 @@ export function PropertyGallery({
   const [active, setActive] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  const current = safeImages[active] ?? safeImages[0];
+  const safeActive = active < safeImages.length ? active : 0;
+  const current = safeImages[safeActive] ?? safeImages[0];
 
   return (
     <div>
@@ -45,6 +47,7 @@ export function PropertyGallery({
           alt={current.alt_text || title}
           fill
           priority
+          unoptimized={shouldBypassImageOptimizer(current.image_url)}
           sizes="(max-width: 1024px) 100vw, 65vw"
           className="object-cover"
         />
@@ -64,7 +67,9 @@ export function PropertyGallery({
             <button
               type="button"
               onClick={() =>
-                setActive((active - 1 + safeImages.length) % safeImages.length)
+                setActive(
+                  (safeActive - 1 + safeImages.length) % safeImages.length
+                )
               }
               aria-label="Previous image"
               className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111111] shadow-md hover:bg-[#38BDF8] transition-colors"
@@ -73,7 +78,7 @@ export function PropertyGallery({
             </button>
             <button
               type="button"
-              onClick={() => setActive((active + 1) % safeImages.length)}
+              onClick={() => setActive((safeActive + 1) % safeImages.length)}
               aria-label="Next image"
               className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111111] shadow-md hover:bg-[#38BDF8] transition-colors"
             >
@@ -93,7 +98,7 @@ export function PropertyGallery({
               onClick={() => setActive(idx)}
               className={cn(
                 "relative aspect-[4/3] overflow-hidden rounded-2xl border transition-all",
-                idx === active
+                idx === safeActive
                   ? "border-[#0284C7] ring-2 ring-[#38BDF8]"
                   : "border-[#E2E8F0] opacity-75 hover:opacity-100"
               )}
@@ -102,6 +107,7 @@ export function PropertyGallery({
                 src={img.image_url}
                 alt={img.alt_text || `${title} view ${idx + 1}`}
                 fill
+                unoptimized={shouldBypassImageOptimizer(img.image_url)}
                 sizes="160px"
                 className="object-cover"
               />
@@ -139,6 +145,7 @@ export function PropertyGallery({
                     src={current.image_url}
                     alt={current.alt_text || title}
                     fill
+                    unoptimized={shouldBypassImageOptimizer(current.image_url)}
                     className="object-contain"
                   />
                 </div>

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ArrowUpRight, MapPin, Maximize2 } from "lucide-react";
 import type { Property } from "@/types/database";
 import { formatArea, formatPropertyPrice } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 export function PropertyCard({ property }: { property: Property }) {
   const coverImage =
@@ -13,6 +14,9 @@ export function PropertyCard({ property }: { property: Property }) {
 
   const priceDisplay = formatPropertyPrice(property);
   const areaDisplay = formatArea(property.area_value, property.area_unit);
+  const showAvailabilityBadge =
+    property.availability_status === "Sold" ||
+    property.availability_status === "Booked";
 
   return (
     <Link
@@ -25,17 +29,30 @@ export function PropertyCard({ property }: { property: Property }) {
           src={coverImage}
           alt={property.title}
           fill
+          unoptimized={shouldBypassImageOptimizer(coverImage)}
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/55 via-transparent to-[#090D12]/15" />
 
-        {/* Featured Tag Only (all publicly listed properties are available) */}
-        {property.is_featured && (
-          <div className="absolute top-4 left-4">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
-              Featured
-            </span>
+        {/* Top Badges: Preserve unchanged Available card design; show clean Booked/Sold badge when not Available */}
+        {(property.is_featured || showAvailabilityBadge) && (
+          <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-2">
+            {property.is_featured && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
+                Featured
+              </span>
+            )}
+            {property.availability_status === "Sold" && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#090D12]/90 text-white border border-white/20 backdrop-blur-sm">
+                Sold
+              </span>
+            )}
+            {property.availability_status === "Booked" && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-amber-100/95 text-amber-900 border border-amber-300 backdrop-blur-sm">
+                Booked
+              </span>
+            )}
           </div>
         )}
 

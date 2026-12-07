@@ -16,6 +16,7 @@ import { InstagramIcon } from "@/components/ui/BrandIcons";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Reel } from "@/types/database";
 import { getInstagramEmbedUrl } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 interface ReelPlayerModalProps {
   reels: Reel[];
@@ -114,6 +115,7 @@ export function ReelPlayerModal({
                     src={reel.thumbnail_url}
                     alt={reel.title}
                     fill
+                    unoptimized={shouldBypassImageOptimizer(reel.thumbnail_url)}
                     className="object-cover opacity-80"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#090D12] via-[#090D12]/35 to-transparent flex flex-col items-center justify-center p-6 text-center">

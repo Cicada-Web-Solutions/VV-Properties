@@ -9,6 +9,7 @@ import { SiteChrome } from "@/components/layout/SiteChrome";
 import { LiveDataProvider } from "@/components/providers/LiveDataProvider";
 import { getSiteSettings } from "@/lib/data/queries";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
+import { getCanonicalSiteUrl } from "@/lib/firebase/config";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -17,8 +18,7 @@ const outfit = Outfit({
   display: "swap",
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://vvproperties.in";
+const siteUrl = getCanonicalSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

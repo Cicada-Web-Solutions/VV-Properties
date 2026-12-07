@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getCanonicalSiteUrl } from "@/lib/firebase/config";
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://vvproperties.in";
+  const siteUrl = getCanonicalSiteUrl();
 
   return {
     rules: {

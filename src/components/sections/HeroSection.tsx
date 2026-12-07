@@ -11,6 +11,7 @@ import { MagneticButton } from "@/components/animations/MagneticButton";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
 import { useLiveSettings } from "@/components/providers/LiveDataProvider";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 const FALLBACK_HERO_IMAGES = [
   "/images/hero-villa.jpg",
@@ -96,6 +97,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               alt="Contemporary architectural residence in Coimbatore by V.V Properties"
               fill
               priority={idx === 0}
+              unoptimized={shouldBypassImageOptimizer(src)}
               sizes="(max-width: 1024px) 100vw, 50vw"
               className={cn(
                 "object-cover object-center transition-opacity duration-1000 ease-in-out",

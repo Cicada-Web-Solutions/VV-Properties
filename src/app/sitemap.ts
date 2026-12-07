@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 import { getPublishedProperties } from "@/lib/data/queries";
 import { SERVICES_DATA } from "@/lib/data/services-data";
+import { getCanonicalSiteUrl } from "@/lib/firebase/config";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://vvproperties.in";
+  const siteUrl = getCanonicalSiteUrl();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

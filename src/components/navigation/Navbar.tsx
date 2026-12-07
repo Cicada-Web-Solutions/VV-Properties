@@ -8,6 +8,7 @@ import { ChevronDown, Menu, Phone, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 const PROJECT_LINKS = [
   {
@@ -98,6 +99,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                   alt={`${settings.business_name} Logo`}
                   width={40}
                   height={40}
+                  unoptimized={shouldBypassImageOptimizer(settings.logo_url)}
                   className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
                   priority
                 />

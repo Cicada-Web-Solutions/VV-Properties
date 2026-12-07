@@ -16,6 +16,7 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import {
   getPublishedProperties,
   getPublishedReels,
+  getPublishedTestimonials,
   getSiteSettings,
 } from "@/lib/data/queries";
 import { getGoogleReviews, VERIFIED_GMB_REVIEWS } from "@/lib/data/google-reviews";
@@ -27,11 +28,13 @@ import {
 
 async function HomeContent() {
   const settings = await getSiteSettings();
-  const [{ properties }, { reels }, googleReviews] = await Promise.all([
-    getPublishedProperties({ pageSize: 12, sort: "featured" }),
-    getPublishedReels(),
-    getGoogleReviews(settings.google_place_id),
-  ]);
+  const [{ properties }, { reels }, testimonials, googleReviews] =
+    await Promise.all([
+      getPublishedProperties({ pageSize: 12, sort: "featured" }),
+      getPublishedReels(),
+      getPublishedTestimonials(),
+      getGoogleReviews(settings.google_place_id),
+    ]);
 
   return (
     <>
@@ -60,7 +63,11 @@ async function HomeContent() {
       <WhyChooseSection />
       <CategoriesSection />
       <DiscoveryCTASection />
-      <TestimonialsCarousel settings={settings} initialReviews={googleReviews} />
+      <TestimonialsCarousel
+        settings={settings}
+        initialReviews={googleReviews}
+        initialTestimonials={testimonials}
+      />
       <ContactSection settings={settings} />
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CheckCircle2,
@@ -49,7 +49,7 @@ export function EnquiryForm({
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(enquirySchema),
@@ -69,10 +69,10 @@ export function EnquiryForm({
     },
   });
 
-  const watchedName = watch("name");
-  const watchedType = watch("interested_property_type");
-  const watchedLoc = watch("preferred_location");
-  const watchedBudget = watch("budget_range");
+  const watchedName = useWatch({ control, name: "name" });
+  const watchedType = useWatch({ control, name: "interested_property_type" });
+  const watchedLoc = useWatch({ control, name: "preferred_location" });
+  const watchedBudget = useWatch({ control, name: "budget_range" });
 
   const onSubmit = async (values: EnquiryFormValues) => {
     setSubmitState({ status: "idle" });
@@ -93,9 +93,10 @@ export function EnquiryForm({
 
       setSubmitState({
         status: "success",
-        message: isFirebaseConfigured && result.persisted
-          ? "Thank you. Your enquiry has been saved to Firebase and received by our Coimbatore team."
-          : "Thank you. Your enquiry has been saved in Admin Preview Mode. Configure Firebase keys in .env.local to sync across devices.",
+        message:
+          isFirebaseConfigured && result.persisted
+            ? "Thank you. Your enquiry has been saved to Firebase and received by our Coimbatore team."
+            : "Thank you. Your enquiry has been saved in Admin Preview Mode. Configure Firebase keys in .env.local to sync across devices.",
         submittedValues: values,
       });
       reset({
@@ -110,10 +111,18 @@ export function EnquiryForm({
         message: "",
         source_page: sourcePage,
       });
-    } catch {
+    } catch (err) {
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
       setSubmitState({
         status: "error",
-        message: "Network error while sending your enquiry. Please try again.",
+        message: code.includes("permission-denied")
+          ? "Enquiry submission was blocked by Firestore security rules. Please contact us via WhatsApp or phone while we resolve this."
+          : err instanceof Error && err.message
+          ? `Unable to submit enquiry: ${err.message}`
+          : "Network error while sending your enquiry. Please try again.",
       });
     }
   };

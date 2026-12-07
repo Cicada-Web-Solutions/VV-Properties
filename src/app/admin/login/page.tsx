@@ -12,9 +12,15 @@ import {
   Loader2,
   Lock,
 } from "lucide-react";
-import { onAuthStateChanged } from "firebase/auth";
-import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/config";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
+  getFirebaseServices,
+  getMissingFirebaseEnvVars,
+  isFirebaseConfigured,
+  isProductionBuild,
+} from "@/lib/firebase/config";
+import {
+  isPreviewModeAllowed,
   setPreviewAdminSession,
   signInAdminWithFirebase,
   verifyAdminRole,
@@ -25,13 +31,15 @@ function AdminLoginForm() {
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
   const configured = isFirebaseConfigured;
+  const previewAllowed = isPreviewModeAllowed();
+  const missingEnvVars = getMissingFirebaseEnvVars();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     reason === "unauthorized"
-      ? "Your Firebase account does not have admin privileges. Set role in custom claims or Firestore users/{uid}."
+      ? "Access denied. Your account is deactivated or does not have an active admin role in Firestore users/{uid}."
       : null
   );
 
@@ -46,6 +54,8 @@ function AdminLoginForm() {
       if (role) {
         const nextPath = searchParams.get("redirect") || "/admin";
         router.replace(nextPath);
+      } else {
+        await signOut(auth).catch(() => null);
       }
     });
     return () => unsub();
@@ -57,7 +67,11 @@ function AdminLoginForm() {
 
     if (!configured) {
       setError(
-        "Firebase environment keys are not configured yet. Add NEXT_PUBLIC_FIREBASE_* to .env.local or open Admin Preview Mode below."
+        isProductionBuild
+          ? `Firebase is not configured for production. Missing environment variables in Vercel: ${missingEnvVars.join(
+              ", "
+            )}`
+          : "Firebase environment keys are not configured yet. Add NEXT_PUBLIC_FIREBASE_* to .env.local or open Admin Preview Mode below."
       );
       return;
     }
@@ -80,6 +94,7 @@ function AdminLoginForm() {
   };
 
   const handleEnterPreviewMode = () => {
+    if (!previewAllowed) return;
     setPreviewAdminSession(true);
     const nextPath = searchParams.get("redirect") || "/admin";
     router.push(nextPath);
@@ -122,25 +137,36 @@ function AdminLoginForm() {
             <div className="mb-6 rounded-2xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 p-4 text-sm text-[#E0F2FE] space-y-3">
               <div>
                 <p className="font-semibold text-[#38BDF8] mb-1">
-                  Firebase Keys Pending (.env.local)
+                  {isProductionBuild
+                    ? "Firebase Configuration Missing in Vercel"
+                    : "Firebase Keys Pending (.env.local)"}
                 </p>
                 <p className="text-xs leading-relaxed text-white/80">
-                  Add <code>NEXT_PUBLIC_FIREBASE_*</code> keys from your
-                  Firebase project console into <code>.env.local</code> for live
-                  authentication and cloud persistence. Until then, you can
-                  open Admin Preview Mode to edit site settings, hero images,
-                  properties, reels, and enquiries with instant live sync on
-                  this browser.
+                  {isProductionBuild ? (
+                    <>
+                      Configure these environment variables in Vercel Project
+                      Settings and redeploy:{" "}
+                      <code>{missingEnvVars.join(", ")}</code>.
+                    </>
+                  ) : (
+                    <>
+                      Add <code>NEXT_PUBLIC_FIREBASE_*</code> keys from your
+                      Firebase project console into <code>.env.local</code> for
+                      live authentication and cloud persistence.
+                    </>
+                  )}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleEnterPreviewMode}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white py-2.5 px-4 text-xs font-semibold transition-colors"
-              >
-                <span>Open Admin Portal (Preview Mode)</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              {previewAllowed && (
+                <button
+                  type="button"
+                  onClick={handleEnterPreviewMode}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white py-2.5 px-4 text-xs font-semibold transition-colors"
+                >
+                  <span>Open Admin Portal (Local Dev Preview)</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           )}
 

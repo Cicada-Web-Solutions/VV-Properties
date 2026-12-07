@@ -2,19 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { Loader2 } from "lucide-react";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/config";
-import { hasPreviewAdminSession, verifyAdminRole } from "@/lib/firebase/auth";
+import {
+  hasPreviewAdminSession,
+  isPreviewModeAllowed,
+  verifyAdminRole,
+} from "@/lib/firebase/auth";
 import { firebaseRepo } from "@/lib/firebase/repository";
-import type { Enquiry, Property, Reel, SiteSettings } from "@/types/database";
+import type {
+  AdminRole,
+  Enquiry,
+  Property,
+  Reel,
+  SiteSettings,
+  Testimonial,
+} from "@/types/database";
 
 interface LoadedAdminState {
   adminEmail: string;
+  adminRole: AdminRole;
   properties: Property[];
   reels: Reel[];
   enquiries: Enquiry[];
+  testimonials: Testimonial[];
   settings: SiteSettings;
   mode: "live" | "preview";
   permissionDenied?: boolean;
@@ -28,15 +41,17 @@ export default function AdminPage() {
   useEffect(() => {
     let active = true;
 
-    const loadDashboard = async (email: string) => {
+    const loadDashboard = async (email: string, role: AdminRole) => {
       try {
         const data = await firebaseRepo.fetchAllAdminData();
         if (!active) return;
         setState({
           adminEmail: email,
+          adminRole: role,
           properties: data.properties,
           reels: data.reels,
           enquiries: data.enquiries,
+          testimonials: data.testimonials,
           settings: data.settings,
           mode: data.mode,
           permissionDenied: data.permissionDenied,
@@ -47,11 +62,11 @@ export default function AdminPage() {
     };
 
     if (!isFirebaseConfigured) {
-      if (!hasPreviewAdminSession()) {
+      if (!isPreviewModeAllowed() || !hasPreviewAdminSession()) {
         router.replace("/admin/login");
         return;
       }
-      loadDashboard("Preview Admin (Local Sync)");
+      void loadDashboard("Preview Admin (Local Sync)", "super_admin");
       return () => {
         active = false;
       };
@@ -71,10 +86,13 @@ export default function AdminPage() {
       }
       const role = await verifyAdminRole(user);
       if (!role) {
-        router.replace("/admin/login?reason=unauthorized");
+        await signOut(auth).catch(() => null);
+        if (active) {
+          router.replace("/admin/login?reason=unauthorized");
+        }
         return;
       }
-      await loadDashboard(user.email || "admin@vvproperties.in");
+      await loadDashboard(user.email || "admin@vvproperties.in", role);
     });
 
     return () => {
@@ -95,11 +113,13 @@ export default function AdminPage() {
   return (
     <AdminDashboardClient
       adminEmail={state.adminEmail}
+      adminRole={state.adminRole}
       mode={state.mode}
       initialPermissionDenied={Boolean(state.permissionDenied)}
       initialProperties={state.properties}
       initialReels={state.reels}
       initialEnquiries={state.enquiries}
+      initialTestimonials={state.testimonials}
       initialSettings={state.settings}
     />
   );

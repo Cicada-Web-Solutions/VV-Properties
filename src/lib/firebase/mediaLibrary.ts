@@ -93,17 +93,25 @@ export async function fetchMediaAndStorageStats(): Promise<{
     };
   }
 
-  const [mediaSnap, propsSnap, reelsSnap, enqSnap, logsSnap, settingsSnap] =
-    await Promise.all([
-      getDocs(query(collection(db, "media_library"), orderBy("createdAt", "desc")))
-        .catch(() => getDocs(collection(db, "media_library")))
-        .catch(() => null),
-      getDocs(collection(db, "properties")).catch(() => null),
-      getDocs(collection(db, "reels")).catch(() => null),
-      getDocs(collection(db, "enquiries")).catch(() => null),
-      getDocs(collection(db, "activity_logs")).catch(() => null),
-      getDocs(collection(db, "system_settings")).catch(() => null),
-    ]);
+  const [
+    mediaSnap,
+    propsSnap,
+    reelsSnap,
+    enqSnap,
+    testimonialsSnap,
+    logsSnap,
+    settingsSnap,
+  ] = await Promise.all([
+    getDocs(query(collection(db, "media_library"), orderBy("createdAt", "desc")))
+      .catch(() => getDocs(collection(db, "media_library")))
+      .catch(() => null),
+    getDocs(collection(db, "properties")).catch(() => null),
+    getDocs(collection(db, "reels")).catch(() => null),
+    getDocs(collection(db, "enquiries")).catch(() => null),
+    getDocs(collection(db, "testimonials")).catch(() => null),
+    getDocs(collection(db, "activity_logs")).catch(() => null),
+    getDocs(collection(db, "system_settings")).catch(() => null),
+  ]);
 
   let mediaBytes = 0;
   const mediaItems: MediaLibraryItem[] = [];
@@ -138,7 +146,14 @@ export async function fetchMediaAndStorageStats(): Promise<{
 
   let dataBytes = 0;
   let dataDocCount = 0;
-  for (const snap of [propsSnap, reelsSnap, enqSnap, logsSnap, settingsSnap]) {
+  for (const snap of [
+    propsSnap,
+    reelsSnap,
+    enqSnap,
+    testimonialsSnap,
+    logsSnap,
+    settingsSnap,
+  ]) {
     if (!snap) continue;
     snap.docs.forEach((d) => {
       dataDocCount++;

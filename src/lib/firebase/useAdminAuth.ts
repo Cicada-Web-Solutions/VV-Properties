@@ -2,26 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
-import { hasPreviewAdminSession, verifyAdminRole } from "./auth";
+import {
+  hasPreviewAdminSession,
+  isPreviewModeAllowed,
+  verifyAdminRole,
+} from "./auth";
+import type { AdminRole } from "@/types/database";
 
 export function useAdminAuthGuard() {
   const router = useRouter();
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [adminRole, setAdminRole] = useState<AdminRole | null>(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let active = true;
 
     if (!isFirebaseConfigured) {
-      if (!hasPreviewAdminSession()) {
+      if (!isPreviewModeAllowed() || !hasPreviewAdminSession()) {
         router.replace("/admin/login");
         return;
       }
       const id = window.requestAnimationFrame(() => {
         if (!active) return;
         setAdminEmail("Preview Admin (Local Sync)");
+        setAdminRole("super_admin");
         setChecking(false);
       });
       return () => {
@@ -44,11 +51,15 @@ export function useAdminAuthGuard() {
       }
       const role = await verifyAdminRole(user);
       if (!role) {
-        router.replace("/admin/login?reason=unauthorized");
+        await signOut(auth).catch(() => null);
+        if (active) {
+          router.replace("/admin/login?reason=unauthorized");
+        }
         return;
       }
       if (!active) return;
       setAdminEmail(user.email || "admin@vvproperties.in");
+      setAdminRole(role);
       setChecking(false);
     });
 
@@ -58,5 +69,5 @@ export function useAdminAuthGuard() {
     };
   }, [router]);
 
-  return { adminEmail, checking, isConfigured: isFirebaseConfigured };
+  return { adminEmail, adminRole, checking, isConfigured: isFirebaseConfigured };
 }

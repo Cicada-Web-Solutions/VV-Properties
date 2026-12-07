@@ -93,17 +93,22 @@ export const adminLogs = {
       (isFirebaseConfigured ? "SYSTEM" : "Preview Admin");
 
     const textLine = formatLogLine(now, action, details, actor);
-    const local = readLocalLogs();
-    local.unshift({
-      id: `local-${now}-${Math.random().toString(36).slice(2, 7)}`,
-      timestampMs: now,
-      textLine,
-      action,
-      actor,
-    });
-    writeLocalLogs(local);
 
-    if (!isFirebaseConfigured || !db) return;
+    // Only use localStorage logs when Firebase is NOT configured (local dev preview)
+    if (!isFirebaseConfigured) {
+      const local = readLocalLogs();
+      local.unshift({
+        id: `local-${now}-${Math.random().toString(36).slice(2, 7)}`,
+        timestampMs: now,
+        textLine,
+        action,
+        actor,
+      });
+      writeLocalLogs(local);
+      return;
+    }
+
+    if (!db) return;
 
     try {
       await addDoc(collection(db, LOGS_COL), {
@@ -114,8 +119,9 @@ export const adminLogs = {
         details: details.slice(0, 400),
         createdAt: serverTimestamp(),
       });
-    } catch {
-      // Never block user/admin workflows if Firestore rules reject audit log writes
+    } catch (err) {
+      // Never block primary user/admin workflows if audit log write is rejected
+      console.warn("[adminLogs] Failed to persist log entry to Firestore:", err);
     }
   },
 
@@ -127,64 +133,76 @@ export const adminLogs = {
   }> {
     const cutoff = Date.now() - ONE_DAY_MS;
     let permissionDenied = false;
-    const merged: TextLogEntry[] = [...readLocalLogs()];
 
-    if (isFirebaseConfigured) {
-      const { db } = getFirebaseServices();
-      if (db) {
-        try {
-          const snap = await getDocs(
-            query(collection(db, LOGS_COL), orderBy("timestampMs", "desc"))
-          ).catch(() => getDocs(collection(db, LOGS_COL)));
+    if (!isFirebaseConfigured) {
+      const localEntries = readLocalLogs()
+        .filter((e) => e.timestampMs >= cutoff)
+        .sort((a, b) => b.timestampMs - a.timestampMs);
+      const lines = localEntries.map((e) => e.textLine);
+      return {
+        lines,
+        rawText: lines.join("\n"),
+        count: lines.length,
+        permissionDenied: false,
+      };
+    }
 
-          const staleDocIds: string[] = [];
+    // Authoritative Firestore source in live mode — never merge stale localStorage logs
+    const entries: TextLogEntry[] = [];
+    const { db } = getFirebaseServices();
+    if (db) {
+      try {
+        const snap = await getDocs(
+          query(collection(db, LOGS_COL), orderBy("timestampMs", "desc"))
+        ).catch(() => getDocs(collection(db, LOGS_COL)));
 
-          snap.docs.forEach((d) => {
-            const data = d.data();
-            const ts = Number(data.timestampMs ?? 0);
-            if (ts > 0 && ts < cutoff) {
-              staleDocIds.push(d.id);
-              return;
-            }
-            const line =
-              typeof data.textLine === "string"
-                ? data.textLine
-                : formatLogLine(
-                    ts || Date.now(),
-                    String(data.action || "EVENT"),
-                    String(data.details || ""),
-                    String(data.actor || "ADMIN")
-                  );
-            merged.push({
-              id: d.id,
-              timestampMs: ts || Date.now(),
-              textLine: line,
-              action: String(data.action || "EVENT"),
-              actor: String(data.actor || "ADMIN"),
-            });
+        const staleDocIds: string[] = [];
+
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          const ts = Number(data.timestampMs ?? 0);
+          if (ts > 0 && ts < cutoff) {
+            staleDocIds.push(d.id);
+            return;
+          }
+          const line =
+            typeof data.textLine === "string"
+              ? data.textLine
+              : formatLogLine(
+                  ts || Date.now(),
+                  String(data.action || "EVENT"),
+                  String(data.details || ""),
+                  String(data.actor || "ADMIN")
+                );
+          entries.push({
+            id: d.id,
+            timestampMs: ts || Date.now(),
+            textLine: line,
+            action: String(data.action || "EVENT"),
+            actor: String(data.actor || "ADMIN"),
           });
+        });
 
-          if (staleDocIds.length > 0) {
-            await Promise.all(
-              staleDocIds.map((id) =>
-                deleteDoc(doc(db, LOGS_COL, id)).catch(() => null)
-              )
-            );
-          }
-        } catch (err: unknown) {
-          const code =
-            typeof err === "object" && err !== null && "code" in err
-              ? String((err as { code?: unknown }).code)
-              : "";
-          if (code.includes("permission-denied")) {
-            permissionDenied = true;
-          }
+        if (staleDocIds.length > 0) {
+          await Promise.all(
+            staleDocIds.map((id) =>
+              deleteDoc(doc(db, LOGS_COL, id)).catch(() => null)
+            )
+          );
+        }
+      } catch (err: unknown) {
+        const code =
+          typeof err === "object" && err !== null && "code" in err
+            ? String((err as { code?: unknown }).code)
+            : "";
+        if (code.includes("permission-denied")) {
+          permissionDenied = true;
         }
       }
     }
 
     const seen = new Set<string>();
-    const uniqueRecent = merged
+    const uniqueRecent = entries
       .filter((entry) => entry.timestampMs >= cutoff)
       .sort((a, b) => b.timestampMs - a.timestampMs)
       .filter((entry) => {

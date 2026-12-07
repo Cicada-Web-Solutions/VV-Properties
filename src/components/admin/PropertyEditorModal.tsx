@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import {
   AVAILABILITY_STATUSES,
+  PRESET_AMENITIES,
   PROPERTY_TYPES,
   type AvailabilityStatus,
   type Property,
@@ -11,7 +12,10 @@ import {
 } from "@/types/database";
 import { slugify } from "@/lib/utils/format";
 import { firebaseRepo } from "@/lib/firebase/repository";
-import { uploadMediaAsset } from "@/lib/firebase/storage";
+import {
+  isTemporaryBlobUrl,
+  uploadMediaAsset,
+} from "@/lib/firebase/storage";
 
 interface PropertyEditorModalProps {
   property: Property | null;
@@ -23,6 +27,17 @@ interface GalleryDraft {
   image_url: string;
   alt_text: string;
   is_cover: boolean;
+}
+
+function parseCommaList(text: string): string[] {
+  return Array.from(
+    new Set(
+      text
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
 }
 
 export function PropertyEditorModal({
@@ -83,6 +98,7 @@ export function PropertyEditorModal({
       ""
   );
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverProgress, setCoverProgress] = useState(0);
 
   const initialGallery: GalleryDraft[] =
     property?.images && property.images.length > 0
@@ -104,20 +120,41 @@ export function PropertyEditorModal({
   const [gallery, setGallery] = useState<GalleryDraft[]>(initialGallery);
   const [newImageUrl, setNewImageUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeAmenities = parseCommaList(amenitiesText);
+
+  const togglePresetAmenity = (amenity: string) => {
+    const current = parseCommaList(amenitiesText);
+    const exists = current.some(
+      (a) => a.toLowerCase() === amenity.toLowerCase()
+    );
+    const next = exists
+      ? current.filter((a) => a.toLowerCase() !== amenity.toLowerCase())
+      : [...current, amenity];
+    setAmenitiesText(next.join(", "));
+  };
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingCover(true);
+    setCoverProgress(0);
     setError(null);
     try {
-      const result = await uploadMediaAsset(file, property?.id || "cover");
+      const result = await uploadMediaAsset(
+        file,
+        property?.id || "cover",
+        (pct) => setCoverProgress(pct)
+      );
       setCoverImageUrl(result.url);
       setGallery((prev) => {
         const cleaned = prev.map((g) => ({ ...g, is_cover: false }));
-        const existingIdx = cleaned.findIndex((g) => g.image_url === result.url);
+        const existingIdx = cleaned.findIndex(
+          (g) => g.image_url === result.url
+        );
         if (existingIdx >= 0) {
           cleaned[existingIdx].is_cover = true;
           return cleaned;
@@ -125,7 +162,7 @@ export function PropertyEditorModal({
         return [
           {
             image_url: result.url,
-            alt_text: title || file.name,
+            alt_text: title.trim() || file.name,
             is_cover: true,
           },
           ...cleaned,
@@ -135,6 +172,7 @@ export function PropertyEditorModal({
       setError(err instanceof Error ? err.message : "Cover upload failed.");
     } finally {
       setUploadingCover(false);
+      setCoverProgress(0);
       e.target.value = "";
     }
   };
@@ -145,71 +183,130 @@ export function PropertyEditorModal({
 
     setUploading(true);
     setError(null);
+    const failedNames: string[] = [];
+
     try {
-      const uploaded: GalleryDraft[] = [];
-      for (const file of files) {
-        const result = await uploadMediaAsset(file, property?.id || "gallery");
-        uploaded.push({
-          image_url: result.url,
-          alt_text: title || file.name,
-          is_cover: gallery.length === 0 && uploaded.length === 0,
-        });
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadStatusText(`Uploading ${i + 1} of ${files.length} (0%)...`);
+        try {
+          const result = await uploadMediaAsset(
+            file,
+            property?.id || "gallery",
+            (pct) =>
+              setUploadStatusText(
+                `Uploading ${i + 1} of ${files.length} (${pct}%)...`
+              )
+          );
+          // Append each uploaded image immediately so successful uploads are never lost
+          setGallery((prev) => {
+            const shouldBeCover = prev.length === 0 && !coverImageUrl.trim();
+            return [
+              ...prev,
+              {
+                image_url: result.url,
+                alt_text: title.trim() || file.name,
+                is_cover: shouldBeCover,
+              },
+            ];
+          });
+          if (!coverImageUrl.trim() && i === 0) {
+            setCoverImageUrl(result.url);
+          }
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : "Upload failed";
+          failedNames.push(`${file.name}: ${reason}`);
+        }
       }
-      setGallery((prev) => [...prev, ...uploaded]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+
+      if (failedNames.length > 0) {
+        setError(
+          `Some gallery uploads failed (${failedNames.length}/${files.length}): ${failedNames[0]}`
+        );
+      }
     } finally {
       setUploading(false);
+      setUploadStatusText(null);
       e.target.value = "";
     }
   };
 
   const addImageUrl = () => {
-    if (!newImageUrl.trim()) return;
+    const trimmed = newImageUrl.trim();
+    if (!trimmed) return;
+    if (isTemporaryBlobUrl(trimmed)) {
+      setError(
+        "Temporary browser blob: URLs cannot be saved. Upload the photo file instead."
+      );
+      return;
+    }
+    setError(null);
+    const shouldBeCover = gallery.length === 0 && !coverImageUrl.trim();
     setGallery((prev) => [
       ...prev,
       {
-        image_url: newImageUrl.trim(),
-        alt_text: title || "Property photo",
-        is_cover: prev.length === 0,
+        image_url: trimmed,
+        alt_text: title.trim() || "Property photo",
+        is_cover: shouldBeCover,
       },
     ]);
+    if (shouldBeCover) {
+      setCoverImageUrl(trimmed);
+    }
     setNewImageUrl("");
   };
 
   const setCoverIndex = (idx: number) => {
+    const target = gallery[idx];
+    if (!target) return;
+    setCoverImageUrl(target.image_url);
     setGallery((prev) =>
-      prev.map((img, i) => {
-        if (i === idx) {
-          setCoverImageUrl(img.image_url);
-        }
-        return { ...img, is_cover: i === idx };
-      })
+      prev.map((img, i) => ({ ...img, is_cover: i === idx }))
     );
   };
 
   const removeImageIndex = (idx: number) => {
-    setGallery((prev) => {
-      const next = prev.filter((_, i) => i !== idx);
-      if (next.length > 0 && !next.some((img) => img.is_cover)) {
-        next[0].is_cover = true;
-        setCoverImageUrl(next[0].image_url);
-      } else if (next.length === 0) {
-        setCoverImageUrl("");
-      }
-      return next;
-    });
+    const next = gallery.filter((_, i) => i !== idx);
+    if (next.length > 0 && !next.some((img) => img.is_cover)) {
+      const updated = next.map((img, i) => ({ ...img, is_cover: i === 0 }));
+      setGallery(updated);
+      setCoverImageUrl(updated[0].image_url);
+    } else if (next.length === 0) {
+      setGallery([]);
+      setCoverImageUrl("");
+    } else {
+      setGallery(next);
+      const currentCover = next.find((img) => img.is_cover);
+      if (currentCover) setCoverImageUrl(currentCover.image_url);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading || uploadingCover) {
+      setError("Please wait for all image uploads to complete before saving.");
+      return;
+    }
+
+    const trimmedCover = coverImageUrl.trim();
+    if (
+      isTemporaryBlobUrl(trimmedCover) ||
+      gallery.some((g) => isTemporaryBlobUrl(g.image_url))
+    ) {
+      setError(
+        "Temporary blob: image URLs cannot be saved. Please upload files cleanly first."
+      );
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
-    const trimmedCover = coverImageUrl.trim();
     let finalGallery = [...gallery];
     if (trimmedCover) {
-      const matchIdx = finalGallery.findIndex((g) => g.image_url === trimmedCover);
+      const matchIdx = finalGallery.findIndex(
+        (g) => g.image_url === trimmedCover
+      );
       finalGallery = finalGallery.map((g, i) => ({
         ...g,
         is_cover: i === matchIdx,
@@ -246,18 +343,12 @@ export function PropertyEditorModal({
       availability_status: availabilityStatus,
       is_featured: isFeatured,
       is_published: isPublished,
-      amenities: amenitiesText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      nearby_landmarks: landmarksText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
+      amenities: parseCommaList(amenitiesText),
+      nearby_landmarks: parseCommaList(landmarksText),
       approval_details: approvalDetails.trim() || null,
-      map_url: null,
-      latitude: null,
-      longitude: null,
+      map_url: property?.map_url ?? null,
+      latitude: property?.latitude ?? null,
+      longitude: property?.longitude ?? null,
       cover_image_url: coverUrl,
       galleryImages: finalGallery,
     };
@@ -282,6 +373,8 @@ export function PropertyEditorModal({
 
   const inputCls =
     "w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]";
+
+  const isBusy = saving || uploading || uploadingCover;
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#090D12]/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -489,28 +582,59 @@ export function PropertyEditorModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Preset + Custom Amenities & Landmarks */}
+          <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Amenities (comma-separated)
-              </label>
-              <input
-                value={amenitiesText}
-                onChange={(e) => setAmenitiesText(e.target.value)}
-                placeholder="Blacktop Roads, Street Lights, Compound Wall"
-                className={inputCls}
-              />
+              <span className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1.5">
+                Quick-Toggle Preset Amenities
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_AMENITIES.map((item) => {
+                  const selected = activeAmenities.some(
+                    (a) => a.toLowerCase() === item.toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => togglePresetAmenity(item)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+                        selected
+                          ? "bg-[#090D12] text-white border-[#090D12]"
+                          : "bg-[#F4F7FA] text-[#111111] border-[#E2E8F0] hover:border-[#38BDF8]"
+                      }`}
+                    >
+                      {selected ? "✓ " : "+ "}
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Nearby Landmarks (comma-separated)
-              </label>
-              <input
-                value={landmarksText}
-                onChange={(e) => setLandmarksText(e.target.value)}
-                placeholder="Tech Park — 5 mins, Airport — 15 mins"
-                className={inputCls}
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Amenities (preset + custom, comma-separated)
+                </label>
+                <input
+                  value={amenitiesText}
+                  onChange={(e) => setAmenitiesText(e.target.value)}
+                  placeholder="Blacktop Roads, Street Lights, Compound Wall"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                  Nearby Landmarks (comma-separated)
+                </label>
+                <input
+                  value={landmarksText}
+                  onChange={(e) => setLandmarksText(e.target.value)}
+                  placeholder="Tech Park — 5 mins, Airport — 15 mins"
+                  className={inputCls}
+                />
+              </div>
             </div>
           </div>
 
@@ -529,7 +653,7 @@ export function PropertyEditorModal({
           {/* Property Images: Dedicated Cover Image + Additional Gallery */}
           <div className="rounded-2xl border border-[#E2E8F0] p-4 space-y-4">
             <span className="block text-xs font-semibold uppercase tracking-wider text-[#111111]">
-              Property Images
+              Property Images ({gallery.length} saved in gallery)
             </span>
 
             {/* Cover Image Option */}
@@ -544,10 +668,15 @@ export function PropertyEditorModal({
                   ) : (
                     <Upload className="h-3.5 w-3.5" />
                   )}
-                  <span>Upload Cover Photo</span>
+                  <span>
+                    {uploadingCover
+                      ? `Uploading (${coverProgress}%)...`
+                      : "Upload Cover Photo"}
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingCover}
                     onChange={handleUploadCover}
                     className="hidden"
                   />
@@ -575,6 +704,7 @@ export function PropertyEditorModal({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-xs font-medium text-[#737373]">
                 Additional Gallery Photos
+                {uploadStatusText ? ` · ${uploadStatusText}` : ""}
               </span>
               <label className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-4 py-1.5 text-xs font-medium cursor-pointer hover:bg-[#0284C7] hover:text-white transition-colors">
                 {uploading ? (
@@ -582,11 +712,14 @@ export function PropertyEditorModal({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                <span>Upload Gallery Photos</span>
+                <span>
+                  {uploading ? "Uploading..." : "Upload Gallery Photos"}
+                </span>
                 <input
                   type="file"
                   accept="image/*"
                   multiple
+                  disabled={uploading}
                   onChange={handleUploadFiles}
                   className="hidden"
                 />
@@ -693,11 +826,17 @@ export function PropertyEditorModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-2.5 text-sm font-medium transition-colors"
+              disabled={isBusy}
+              className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
             >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{isEditing ? "Save Changes" : "Create Property"}</span>
+              {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>
+                {uploading || uploadingCover
+                  ? "Uploading Images..."
+                  : isEditing
+                  ? "Save Changes"
+                  : "Create Property"}
+              </span>
             </button>
           </div>
         </form>

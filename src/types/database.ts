@@ -21,6 +21,8 @@ export type ReelSourceType = "instagram" | "hosted_video" | "uploaded_video";
 
 export type EnquiryStatus = "New" | "Contacted" | "Qualified" | "Closed";
 
+export type AdminRole = "super_admin" | "admin";
+
 export interface PropertyImage {
   id: string;
   property_id: string;
@@ -81,6 +83,28 @@ export interface Reel {
   updated_at: string;
 }
 
+export interface Testimonial {
+  id: string;
+  author_name: string;
+  author_role: string;
+  location: string;
+  quote: string;
+  rating: number;
+  avatar_url: string | null;
+  is_published: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HeroBannerItem {
+  id: string;
+  image_url: string;
+  caption?: string;
+  is_active: boolean;
+  display_order: number;
+}
+
 export interface Enquiry {
   id: string;
   name: string;
@@ -104,6 +128,7 @@ export interface SiteSettings {
   business_name: string;
   logo_url: string;
   hero_images: string[];
+  hero_banners?: HeroBannerItem[];
   hero_slide_delay_ms?: number;
   phone: string;
   whatsapp_number: string;
@@ -121,6 +146,18 @@ export interface SiteSettings {
   linkedin_url: string;
   x_url: string;
   updated_at?: string;
+}
+
+export interface AdminTeamMember {
+  uid: string;
+  email: string;
+  displayName: string;
+  phone: string;
+  role: AdminRole;
+  photoUrl: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PropertyFilterParams {
@@ -153,6 +190,21 @@ export const AVAILABILITY_STATUSES: AvailabilityStatus[] = [
   "Available",
   "Booked",
   "Sold",
+];
+
+export const PRESET_AMENITIES: string[] = [
+  "Blacktop Roads",
+  "24/7 Security",
+  "Street Lights",
+  "Gated Community",
+  "Compound Wall",
+  "Water Connection",
+  "EB Power Supply",
+  "Tree-Lined Avenues",
+  "Children's Play Area",
+  "Covered Parking",
+  "Rainwater Harvesting",
+  "Underground Drainage",
 ];
 
 export const REEL_CATEGORIES: ReelCategory[] = [

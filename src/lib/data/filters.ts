@@ -8,10 +8,9 @@ export function filterAndSortProperties(
   items: Property[],
   filters: PropertyFilterParams
 ): { filtered: Property[]; total: number } {
-  // Public catalog only surfaces available & published properties
-  let result = items.filter(
-    (p) => p.is_published !== false && p.availability_status === "Available"
-  );
+  // Public catalog surfaces ALL published properties (Available, Booked, Sold)
+  // while keeping Drafts (is_published === false) strictly hidden.
+  let result = items.filter((p) => p.is_published !== false);
 
   if (filters.search?.trim()) {
     const q = filters.search.trim().toLowerCase();
@@ -71,13 +70,18 @@ export function filterAndSortProperties(
   const sort = filters.sort ?? "featured";
   result.sort((a, b) => {
     if (sort === "price_asc") {
-      return (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER);
+      return (
+        (a.price ?? Number.MAX_SAFE_INTEGER) -
+        (b.price ?? Number.MAX_SAFE_INTEGER)
+      );
     }
     if (sort === "price_desc") {
       return (b.price ?? -1) - (a.price ?? -1);
     }
     if (sort === "newest") {
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return (
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
     }
     // featured first, then newest
     if (a.is_featured !== b.is_featured) return a.is_featured ? -1 : 1;

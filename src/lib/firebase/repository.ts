@@ -5,16 +5,19 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type DocumentData,
 } from "firebase/firestore";
 import { getFirebaseServices, isFirebaseConfigured } from "./config";
 import { adminLogs } from "./logs";
 import { previewStore } from "./previewStore";
+import { assertNoBlobUrl, cleanupUnusedMediaUrls } from "./storage";
 import {
   DEFAULT_SITE_SETTINGS,
   DEMO_PROPERTIES,
@@ -25,6 +28,7 @@ import type {
   AvailabilityStatus,
   Enquiry,
   EnquiryStatus,
+  HeroBannerItem,
   Property,
   PropertyImage,
   PropertyType,
@@ -32,11 +36,13 @@ import type {
   ReelCategory,
   ReelSourceType,
   SiteSettings,
+  Testimonial,
 } from "@/types/database";
 
 const PROPERTIES_COL = "properties";
 const REELS_COL = "reels";
 const ENQUIRIES_COL = "enquiries";
+const TESTIMONIALS_COL = "testimonials";
 const SETTINGS_COL = "system_settings";
 
 function toIsoDate(val: unknown): string {
@@ -94,8 +100,12 @@ function mapStatusFromFirestore(data: DocumentData): {
     };
   }
   const st = String(data.status || "active").toLowerCase();
-  if (st === "sold") return { availability: "Sold", published: false };
-  if (st === "inactive") return { availability: "Booked", published: false };
+  if (st === "sold") {
+    return { availability: "Sold", published: Boolean(data.is_published ?? true) };
+  }
+  if (st === "inactive" || st === "booked") {
+    return { availability: "Booked", published: Boolean(data.is_published ?? true) };
+  }
   if (st === "draft") return { availability: "Available", published: false };
   return { availability: "Available", published: true };
 }
@@ -103,19 +113,28 @@ function mapStatusFromFirestore(data: DocumentData): {
 export function mapFirestoreProperty(id: string, data: DocumentData): Property {
   const { availability, published } = mapStatusFromFirestore(data);
 
-  // Support both root website fields and admin-portal `media[]` + `location{}` shapes
-  const mediaList: PropertyImage[] = Array.isArray(data.media)
-    ? data.media.map((m: DocumentData, idx: number) => ({
-        id: m.mediaId || `${id}-media-${idx}`,
+  // Support both root website `images[]` and admin-portal `media[]` + `location{}` shapes
+  const rawImages: PropertyImage[] = Array.isArray(data.images) && data.images.length > 0
+    ? data.images.map((img: DocumentData, idx: number) => ({
+        id: String(img.id || `${id}-img-${idx}`),
         property_id: id,
-        image_url: m.url || "",
-        alt_text: m.name || data.title || "",
+        image_url: String(img.image_url || ""),
+        alt_text: String(img.alt_text || data.title || ""),
+        is_cover: Boolean(img.is_cover),
+        display_order: Number(img.display_order ?? idx),
+      }))
+    : Array.isArray(data.media)
+    ? data.media.map((m: DocumentData, idx: number) => ({
+        id: String(m.mediaId || `${id}-media-${idx}`),
+        property_id: id,
+        image_url: String(m.url || ""),
+        alt_text: String(m.name || data.title || ""),
         is_cover: Boolean(m.isPrimary),
         display_order: idx,
       }))
-    : Array.isArray(data.images)
-    ? data.images
     : [];
+
+  const mediaList = rawImages.filter((m) => Boolean(m.image_url));
 
   const coverUrl =
     data.cover_image_url ||
@@ -156,10 +175,16 @@ export function mapFirestoreProperty(id: string, data: DocumentData): Property {
     property_type: mapTeamPropertyType(data.property_type || data.propertyType),
     location: locString,
     micro_location: data.micro_location || data.location?.city || null,
-    price: data.price !== undefined && data.price !== null ? Number(data.price) : null,
+    price:
+      data.price !== undefined && data.price !== null && data.price !== ""
+        ? Number(data.price)
+        : null,
     price_label: data.price_label || data.priceDisplay || null,
     price_on_request: Boolean(data.price_on_request ?? !data.price),
-    area_value: areaVal !== null && areaVal !== undefined ? Number(areaVal) : null,
+    area_value:
+      areaVal !== null && areaVal !== undefined && areaVal !== ""
+        ? Number(areaVal)
+        : null,
     area_unit: data.area_unit || data.typeDetails?.areaUnit || "sq ft",
     plot_dimensions:
       data.plot_dimensions || data.typeDetails?.plotDimensions || null,
@@ -169,7 +194,10 @@ export function mapFirestoreProperty(id: string, data: DocumentData): Property {
     amenities: Array.isArray(data.amenities) ? data.amenities : [],
     nearby_landmarks: nearbyLandmarks,
     approval_details:
-      data.approval_details || data.typeDetails?.approvalType || data.legalInfo || null,
+      data.approval_details ||
+      data.typeDetails?.approvalType ||
+      data.legalInfo ||
+      null,
     map_url: data.map_url || null,
     latitude: data.latitude ?? data.location?.geo?.latitude ?? null,
     longitude: data.longitude ?? data.location?.geo?.longitude ?? null,
@@ -202,6 +230,42 @@ export function mapFirestoreReel(id: string, data: DocumentData): Reel {
   };
 }
 
+export function mapFirestoreTestimonial(
+  id: string,
+  data: DocumentData
+): Testimonial {
+  const isPublished =
+    typeof data.is_published === "boolean"
+      ? data.is_published
+      : String(data.status || "published").toLowerCase() === "published";
+
+  const rawRating = Number(data.rating ?? 5);
+  const rating = Number.isFinite(rawRating)
+    ? Math.min(5, Math.max(1, Math.round(rawRating)))
+    : 5;
+
+  return {
+    id,
+    author_name: String(data.author_name || data.name || data.authorName || ""),
+    author_role: String(
+      data.author_role || data.role || data.tag || "Verified Buyer"
+    ),
+    location: String(data.location || "Coimbatore"),
+    quote: String(data.quote || data.text || data.content || ""),
+    rating,
+    avatar_url:
+      typeof data.avatar_url === "string" && data.avatar_url.trim()
+        ? data.avatar_url.trim()
+        : typeof data.image_url === "string" && data.image_url.trim()
+        ? data.image_url.trim()
+        : null,
+    is_published: isPublished,
+    display_order: Number(data.display_order ?? 0),
+    created_at: toIsoDate(data.created_at || data.createdAt),
+    updated_at: toIsoDate(data.updated_at || data.updatedAt),
+  };
+}
+
 export function mapFirestoreEnquiry(id: string, data: DocumentData): Enquiry {
   const statusMap: Record<string, EnquiryStatus> = {
     new: "New",
@@ -211,6 +275,7 @@ export function mapFirestoreEnquiry(id: string, data: DocumentData): Enquiry {
     negotiation: "Qualified",
     converted: "Closed",
     lost: "Closed",
+    closed: "Closed",
   };
 
   const rawStatus = String(data.status || "New");
@@ -240,19 +305,74 @@ export function mapFirestoreEnquiry(id: string, data: DocumentData): Enquiry {
   };
 }
 
+export function normalizeHeroBanners(
+  data?: DocumentData
+): { banners: HeroBannerItem[]; activeImages: string[] } {
+  const fallbackImages = DEFAULT_SITE_SETTINGS.hero_images;
+
+  if (Array.isArray(data?.hero_banners) && data.hero_banners.length > 0) {
+    const banners: HeroBannerItem[] = data.hero_banners
+      .map((item: DocumentData, idx: number) => ({
+        id: String(item.id || `banner-${idx + 1}`),
+        image_url: String(item.image_url || "").trim(),
+        caption: typeof item.caption === "string" ? item.caption : "",
+        is_active: item.is_active !== false,
+        display_order: Number(item.display_order ?? idx),
+      }))
+      .filter((b: HeroBannerItem) => Boolean(b.image_url))
+      .sort(
+        (a: HeroBannerItem, b: HeroBannerItem) =>
+          a.display_order - b.display_order
+      )
+      .slice(0, 7);
+
+    const activeImages = banners
+      .filter((b) => b.is_active)
+      .map((b) => b.image_url);
+
+    return {
+      banners,
+      activeImages: activeImages.length > 0 ? activeImages : fallbackImages,
+    };
+  }
+
+  const rawImages: string[] =
+    Array.isArray(data?.hero_images) && data.hero_images.length > 0
+      ? data.hero_images.filter((u: unknown) => typeof u === "string" && u.trim())
+      : Array.isArray(data?.heroImages) && data.heroImages.length > 0
+      ? data.heroImages.filter((u: unknown) => typeof u === "string" && u.trim())
+      : fallbackImages;
+
+  const banners: HeroBannerItem[] = rawImages.slice(0, 7).map((url, idx) => ({
+    id: `banner-${idx + 1}`,
+    image_url: url,
+    caption: "",
+    is_active: true,
+    display_order: idx,
+  }));
+
+  return { banners, activeImages: rawImages.slice(0, 7) };
+}
+
 export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
-  if (!data) return DEFAULT_SITE_SETTINGS;
+  if (!data) {
+    const { banners, activeImages } = normalizeHeroBanners();
+    return {
+      ...DEFAULT_SITE_SETTINGS,
+      hero_images: activeImages,
+      hero_banners: banners,
+    };
+  }
+
+  const { banners, activeImages } = normalizeHeroBanners(data);
+
   return {
     ...DEFAULT_SITE_SETTINGS,
     business_name:
       data.business_name || data.siteName || DEFAULT_SITE_SETTINGS.business_name,
     logo_url: data.logo_url || data.logoUrl || DEFAULT_SITE_SETTINGS.logo_url,
-    hero_images:
-      Array.isArray(data.hero_images) && data.hero_images.length > 0
-        ? data.hero_images
-        : Array.isArray(data.heroImages) && data.heroImages.length > 0
-        ? data.heroImages
-        : DEFAULT_SITE_SETTINGS.hero_images,
+    hero_images: activeImages,
+    hero_banners: banners,
     hero_slide_delay_ms:
       typeof data.hero_slide_delay_ms === "number"
         ? data.hero_slide_delay_ms
@@ -289,7 +409,9 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
       data.gscSiteUrl ||
       DEFAULT_SITE_SETTINGS.gsc_site_url,
     instagram_url:
-      data.instagram_url ?? data.instagramUrl ?? DEFAULT_SITE_SETTINGS.instagram_url,
+      data.instagram_url ??
+      data.instagramUrl ??
+      DEFAULT_SITE_SETTINGS.instagram_url,
     instagram_handle:
       data.instagram_handle ??
       data.instagramHandle ??
@@ -301,7 +423,42 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
     linkedin_url:
       data.linkedin_url ?? data.linkedinUrl ?? DEFAULT_SITE_SETTINGS.linkedin_url,
     x_url: data.x_url ?? data.xUrl ?? DEFAULT_SITE_SETTINGS.x_url,
+    updated_at: toIsoDate(data.updated_at || data.updatedAt),
   };
+}
+
+function collectPropertyImageUrls(data: DocumentData | undefined): string[] {
+  if (!data) return [];
+  const urls: string[] = [];
+  if (typeof data.cover_image_url === "string") urls.push(data.cover_image_url);
+  if (Array.isArray(data.images)) {
+    data.images.forEach((img: { image_url?: string }) => {
+      if (typeof img?.image_url === "string") urls.push(img.image_url);
+    });
+  }
+  if (Array.isArray(data.media)) {
+    data.media.forEach((m: { url?: string }) => {
+      if (typeof m?.url === "string") urls.push(m.url);
+    });
+  }
+  return Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean)));
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? String((err as { code?: unknown }).code)
+      : "";
+  return code.includes("permission-denied");
+}
+
+export interface AdminRealtimeCallbacks {
+  onProperties: (items: Property[]) => void;
+  onReels: (items: Reel[]) => void;
+  onEnquiries: (items: Enquiry[]) => void;
+  onTestimonials: (items: Testimonial[]) => void;
+  onSettings: (settings: SiteSettings) => void;
+  onPermissionDenied?: (denied: boolean) => void;
 }
 
 export const firebaseRepo = {
@@ -309,6 +466,7 @@ export const firebaseRepo = {
     properties: Property[];
     reels: Reel[];
     enquiries: Enquiry[];
+    testimonials: Testimonial[];
     settings: SiteSettings;
     mode: "live" | "preview";
     permissionDenied?: boolean;
@@ -326,44 +484,166 @@ export const firebaseRepo = {
 
     let permissionDenied = false;
     const handleErr = (err: unknown) => {
-      const code =
-        typeof err === "object" && err !== null && "code" in err
-          ? String((err as { code?: unknown }).code)
-          : "";
-      if (code.includes("permission-denied")) {
+      if (isPermissionDeniedError(err)) {
         permissionDenied = true;
       }
       return null;
     };
 
-    const [propsSnap, reelsSnap, enqSnap, settingsSnap] = await Promise.all([
-      getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc")))
-        .catch(() => getDocs(collection(db, PROPERTIES_COL)))
-        .catch(handleErr),
-      getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc")))
-        .catch(() => getDocs(collection(db, REELS_COL)))
-        .catch(handleErr),
-      getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc")))
-        .catch(() => getDocs(collection(db, ENQUIRIES_COL)))
-        .catch(handleErr),
-      getDoc(doc(db, SETTINGS_COL, "global")).catch(handleErr),
-    ]);
+    const [propsSnap, reelsSnap, enqSnap, testimonialsSnap, settingsSnap] =
+      await Promise.all([
+        getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc")))
+          .catch(() => getDocs(collection(db, PROPERTIES_COL)))
+          .catch(handleErr),
+        getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc")))
+          .catch(() => getDocs(collection(db, REELS_COL)))
+          .catch(handleErr),
+        getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc")))
+          .catch(() => getDocs(collection(db, ENQUIRIES_COL)))
+          .catch(handleErr),
+        getDocs(
+          query(collection(db, TESTIMONIALS_COL), orderBy("display_order", "asc"))
+        )
+          .catch(() => getDocs(collection(db, TESTIMONIALS_COL)))
+          .catch(handleErr),
+        getDoc(doc(db, SETTINGS_COL, "global")).catch(handleErr),
+      ]);
+
+    const properties = propsSnap
+      ? propsSnap.docs
+          .map((d) => mapFirestoreProperty(d.id, d.data()))
+          .sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          )
+      : [];
+
+    const reels = reelsSnap
+      ? reelsSnap.docs
+          .map((d) => mapFirestoreReel(d.id, d.data()))
+          .sort((a, b) => a.display_order - b.display_order)
+      : [];
+
+    const enquiries = enqSnap
+      ? enqSnap.docs
+          .map((d) => mapFirestoreEnquiry(d.id, d.data()))
+          .sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          )
+      : [];
+
+    const testimonials = testimonialsSnap
+      ? testimonialsSnap.docs
+          .map((d) => mapFirestoreTestimonial(d.id, d.data()))
+          .sort((a, b) => a.display_order - b.display_order)
+      : [];
 
     return {
-      properties: propsSnap
-        ? propsSnap.docs.map((d) => mapFirestoreProperty(d.id, d.data()))
-        : [],
-      reels: reelsSnap
-        ? reelsSnap.docs.map((d) => mapFirestoreReel(d.id, d.data()))
-        : [],
-      enquiries: enqSnap
-        ? enqSnap.docs.map((d) => mapFirestoreEnquiry(d.id, d.data()))
-        : [],
+      properties,
+      reels,
+      enquiries,
+      testimonials,
       settings: mapFirestoreSettings(
         settingsSnap && settingsSnap.exists() ? settingsSnap.data() : undefined
       ),
       mode: "live",
       permissionDenied,
+    };
+  },
+
+  /**
+   * Real-time Firestore subscriptions for the Admin Dashboard so incoming
+   * customer enquiries and cross-device admin edits sync automatically.
+   */
+  subscribeAdminData(callbacks: AdminRealtimeCallbacks): () => void {
+    if (!isFirebaseConfigured) {
+      return previewStore.subscribe(() => {
+        const snap = previewStore.getSnapshot();
+        callbacks.onProperties(snap.properties);
+        callbacks.onReels(snap.reels);
+        callbacks.onEnquiries(snap.enquiries);
+        callbacks.onTestimonials(snap.testimonials);
+        callbacks.onSettings(snap.settings);
+      });
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) return () => {};
+
+    const onErr = (err: unknown) => {
+      if (isPermissionDeniedError(err)) {
+        callbacks.onPermissionDenied?.(true);
+      }
+    };
+
+    const unsubProps = onSnapshot(
+      collection(db, PROPERTIES_COL),
+      (snap) => {
+        callbacks.onPermissionDenied?.(false);
+        const mapped = snap.docs
+          .map((d) => mapFirestoreProperty(d.id, d.data()))
+          .sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        callbacks.onProperties(mapped);
+      },
+      onErr
+    );
+
+    const unsubReels = onSnapshot(
+      collection(db, REELS_COL),
+      (snap) => {
+        const mapped = snap.docs
+          .map((d) => mapFirestoreReel(d.id, d.data()))
+          .sort((a, b) => a.display_order - b.display_order);
+        callbacks.onReels(mapped);
+      },
+      onErr
+    );
+
+    const unsubEnquiries = onSnapshot(
+      collection(db, ENQUIRIES_COL),
+      (snap) => {
+        const mapped = snap.docs
+          .map((d) => mapFirestoreEnquiry(d.id, d.data()))
+          .sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        callbacks.onEnquiries(mapped);
+      },
+      onErr
+    );
+
+    const unsubTestimonials = onSnapshot(
+      collection(db, TESTIMONIALS_COL),
+      (snap) => {
+        const mapped = snap.docs
+          .map((d) => mapFirestoreTestimonial(d.id, d.data()))
+          .sort((a, b) => a.display_order - b.display_order);
+        callbacks.onTestimonials(mapped);
+      },
+      onErr
+    );
+
+    const unsubSettings = onSnapshot(
+      doc(db, SETTINGS_COL, "global"),
+      (snap) => {
+        callbacks.onSettings(
+          mapFirestoreSettings(snap.exists() ? snap.data() : undefined)
+        );
+      },
+      onErr
+    );
+
+    return () => {
+      unsubProps();
+      unsubReels();
+      unsubEnquiries();
+      unsubTestimonials();
+      unsubSettings();
     };
   },
 
@@ -378,30 +658,34 @@ export const firebaseRepo = {
     existingId?: string
   ): Promise<string> {
     const gallery = input.galleryImages ?? [];
+    assertNoBlobUrl(input.cover_image_url, "Cover image");
+    gallery.forEach((g, idx) =>
+      assertNoBlobUrl(g.image_url, `Gallery image #${idx + 1}`)
+    );
+
     const coverUrl =
       gallery.find((g) => g.is_cover)?.image_url ||
       gallery[0]?.image_url ||
       input.cover_image_url ||
       "/images/villa-duplex.jpg";
 
-    const mappedImages: PropertyImage[] = gallery.map((g, idx) => ({
-      id: `img-${Date.now()}-${idx}`,
-      property_id: existingId || "pending",
-      image_url: g.image_url,
-      alt_text: g.alt_text || input.title,
-      is_cover: Boolean(g.is_cover),
-      display_order: idx,
-    }));
-
     if (!isFirebaseConfigured) {
       const id = existingId || `prop-${Date.now()}`;
       const now = new Date().toISOString();
+      const mappedImages: PropertyImage[] = gallery.map((g, idx) => ({
+        id: `img-${Date.now()}-${idx}`,
+        property_id: id,
+        image_url: g.image_url,
+        alt_text: g.alt_text || input.title,
+        is_cover: Boolean(g.is_cover),
+        display_order: idx,
+      }));
       previewStore.mutate((draft) => {
         const nextProp: Property = {
           ...input,
           id,
           cover_image_url: coverUrl,
-          images: mappedImages.map((m) => ({ ...m, property_id: id })),
+          images: mappedImages,
           is_demo: false,
           created_at:
             draft.properties.find((p) => p.id === id)?.created_at || now,
@@ -417,6 +701,44 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
 
+    const targetRef = existingId
+      ? doc(db, PROPERTIES_COL, existingId)
+      : doc(collection(db, PROPERTIES_COL));
+    const targetId = targetRef.id;
+
+    // Fetch previous record (if editing) to track replaced images for safe post-commit cleanup
+    let previousImageUrls: string[] = [];
+    if (existingId) {
+      const prevSnap = await getDoc(targetRef).catch(() => null);
+      if (prevSnap?.exists()) {
+        previousImageUrls = collectPropertyImageUrls(prevSnap.data());
+      }
+    }
+
+    // Ensure unique slug across properties so detail URLs never collide
+    const baseSlug = slugify(input.slug || input.title) || targetId;
+    let resolvedSlug = baseSlug;
+    try {
+      const slugCheck = await getDocs(
+        query(collection(db, PROPERTIES_COL), where("slug", "==", baseSlug))
+      );
+      const conflict = slugCheck.docs.some((d) => d.id !== targetId);
+      if (conflict) {
+        resolvedSlug = `${baseSlug}-${targetId.slice(0, 6).toLowerCase()}`;
+      }
+    } catch {
+      // Proceed with baseSlug if query unavailable
+    }
+
+    const mappedImages: PropertyImage[] = gallery.map((g, idx) => ({
+      id: `img-${Date.now()}-${idx}`,
+      property_id: targetId,
+      image_url: g.image_url.trim(),
+      alt_text: (g.alt_text || input.title).trim(),
+      is_cover: Boolean(g.is_cover),
+      display_order: idx,
+    }));
+
     const firestoreStatus = !input.is_published
       ? "draft"
       : input.availability_status === "Sold"
@@ -428,19 +750,14 @@ export const firebaseRepo = {
     const { galleryImages: _ignoredGallery, ...cleanInput } = input;
     void _ignoredGallery;
 
+    const nowIso = new Date().toISOString();
     const docPayload = {
       ...cleanInput,
+      slug: resolvedSlug,
       is_demo: Boolean(input.is_demo),
-      images: mappedImages.map((m, idx) => ({
-        id: m.id,
-        property_id: existingId || "pending",
-        image_url: m.image_url,
-        alt_text: m.alt_text,
-        is_cover: m.is_cover,
-        display_order: idx,
-      })),
+      images: mappedImages,
       cover_image_url: coverUrl,
-      // Dual-write fields compatible with team's admin-portal schema
+      // Dual-write fields compatible with admin-portal schema
       propertyType: toTeamPropertyType(input.property_type),
       categoryName: input.property_type,
       priceDisplay: input.price_label || null,
@@ -465,29 +782,42 @@ export const firebaseRepo = {
         approvalType: input.approval_details || null,
       },
       updatedAt: serverTimestamp(),
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
 
     if (existingId) {
-      await updateDoc(doc(db, PROPERTIES_COL, existingId), docPayload);
+      await updateDoc(targetRef, docPayload);
       void adminLogs.append(
         "PROPERTY_UPDATED",
-        `${input.title} (${input.property_type}, ${input.is_published ? "Published" : "Draft"})`
+        `${input.title} (${input.property_type}, ${input.availability_status}, ${
+          input.is_published ? "Published" : "Draft"
+        })`
       );
-      return existingId;
+
+      // Clean up replaced/removed images ONLY AFTER Firestore update succeeded
+      const retainedSet = new Set([
+        coverUrl,
+        ...mappedImages.map((m) => m.image_url),
+      ]);
+      const removedUrls = previousImageUrls.filter((u) => !retainedSet.has(u));
+      if (removedUrls.length > 0) {
+        void cleanupUnusedMediaUrls(removedUrls);
+      }
+
+      return targetId;
     }
 
-    const created = await addDoc(collection(db, PROPERTIES_COL), {
+    await setDoc(targetRef, {
       ...docPayload,
       viewsCount: 0,
       createdAt: serverTimestamp(),
-      created_at: new Date().toISOString(),
+      created_at: nowIso,
     });
     void adminLogs.append(
       "PROPERTY_CREATED",
-      `${input.title} (${input.property_type}, id: ${created.id})`
+      `${input.title} (${input.property_type}, id: ${targetId})`
     );
-    return created.id;
+    return targetId;
   },
 
   async deleteProperty(id: string): Promise<void> {
@@ -499,8 +829,18 @@ export const firebaseRepo = {
     }
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
-    await deleteDoc(doc(db, PROPERTIES_COL, id));
-    void adminLogs.append("PROPERTY_DELETED", `Deleted property ID ${id}`);
+
+    const propRef = doc(db, PROPERTIES_COL, id);
+    const snap = await getDoc(propRef).catch(() => null);
+    const title = snap?.exists() ? String(snap.data().title || id) : id;
+    const oldUrls = snap?.exists() ? collectPropertyImageUrls(snap.data()) : [];
+
+    await deleteDoc(propRef);
+    void adminLogs.append("PROPERTY_DELETED", `Deleted property "${title}" (${id})`);
+
+    if (oldUrls.length > 0) {
+      void cleanupUnusedMediaUrls(oldUrls);
+    }
   },
 
   async setPropertyPublished(id: string, isPublished: boolean): Promise<void> {
@@ -611,6 +951,9 @@ export const firebaseRepo = {
     input: Omit<Reel, "id" | "created_at" | "updated_at">,
     existingId?: string
   ): Promise<string> {
+    assertNoBlobUrl(input.thumbnail_url, "Reel thumbnail");
+    assertNoBlobUrl(input.video_url, "Reel video URL");
+
     if (!isFirebaseConfigured) {
       const id = existingId || `reel-${Date.now()}`;
       const now = new Date().toISOString();
@@ -637,12 +980,26 @@ export const firebaseRepo = {
     void _ignoredReelDemo;
 
     if (existingId) {
-      await updateDoc(doc(db, REELS_COL, existingId), {
+      const reelRef = doc(db, REELS_COL, existingId);
+      const prevSnap = await getDoc(reelRef).catch(() => null);
+      const prevUrls = prevSnap?.exists()
+        ? [prevSnap.data().thumbnail_url, prevSnap.data().video_url]
+        : [];
+
+      await updateDoc(reelRef, {
         ...cleanReelInput,
         updatedAt: serverTimestamp(),
         updated_at: new Date().toISOString(),
       });
       void adminLogs.append("REEL_UPDATED", `${input.title} (${input.category})`);
+
+      const removed = prevUrls.filter(
+        (u) =>
+          typeof u === "string" &&
+          u !== input.thumbnail_url &&
+          u !== input.video_url
+      );
+      if (removed.length > 0) void cleanupUnusedMediaUrls(removed);
       return existingId;
     }
 
@@ -668,8 +1025,145 @@ export const firebaseRepo = {
     }
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
-    await deleteDoc(doc(db, REELS_COL, id));
+
+    const reelRef = doc(db, REELS_COL, id);
+    const snap = await getDoc(reelRef).catch(() => null);
+    const oldUrls = snap?.exists()
+      ? [snap.data().thumbnail_url, snap.data().video_url]
+      : [];
+
+    await deleteDoc(reelRef);
     void adminLogs.append("REEL_DELETED", `Deleted reel ID ${id}`);
+    if (oldUrls.length > 0) void cleanupUnusedMediaUrls(oldUrls);
+  },
+
+  async saveTestimonial(
+    input: Omit<Testimonial, "id" | "created_at" | "updated_at">,
+    existingId?: string
+  ): Promise<string> {
+    assertNoBlobUrl(input.avatar_url, "Customer photo");
+
+    const nowIso = new Date().toISOString();
+    if (!isFirebaseConfigured) {
+      const id = existingId || `testi-${Date.now()}`;
+      previewStore.mutate((draft) => {
+        const nextItem: Testimonial = {
+          ...input,
+          id,
+          created_at:
+            draft.testimonials.find((t) => t.id === id)?.created_at || nowIso,
+          updated_at: nowIso,
+        };
+        const idx = draft.testimonials.findIndex((t) => t.id === id);
+        if (idx >= 0) draft.testimonials[idx] = nextItem;
+        else draft.testimonials.unshift(nextItem);
+      });
+      void adminLogs.append(
+        existingId ? "TESTIMONIAL_UPDATED" : "TESTIMONIAL_CREATED",
+        input.author_name
+      );
+      return id;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const payload = {
+      author_name: input.author_name.trim(),
+      author_role: input.author_role.trim() || "Verified Buyer",
+      location: input.location.trim() || "Coimbatore",
+      quote: input.quote.trim(),
+      rating: Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5))),
+      avatar_url: input.avatar_url?.trim() || null,
+      is_published: Boolean(input.is_published),
+      status: input.is_published ? "published" : "hidden",
+      display_order: Number(input.display_order) || 0,
+      updatedAt: serverTimestamp(),
+      updated_at: nowIso,
+    };
+
+    if (existingId) {
+      const ref = doc(db, TESTIMONIALS_COL, existingId);
+      const prevSnap = await getDoc(ref).catch(() => null);
+      const prevAvatar = prevSnap?.exists()
+        ? (prevSnap.data().avatar_url as string | null | undefined)
+        : null;
+
+      await updateDoc(ref, payload);
+      void adminLogs.append(
+        "TESTIMONIAL_UPDATED",
+        `${payload.author_name} (${payload.is_published ? "Published" : "Hidden"})`
+      );
+      if (prevAvatar && prevAvatar !== payload.avatar_url) {
+        void cleanupUnusedMediaUrls([prevAvatar]);
+      }
+      return existingId;
+    }
+
+    const created = await addDoc(collection(db, TESTIMONIALS_COL), {
+      ...payload,
+      createdAt: serverTimestamp(),
+      created_at: nowIso,
+    });
+    void adminLogs.append(
+      "TESTIMONIAL_CREATED",
+      `${payload.author_name} (id: ${created.id})`
+    );
+    return created.id;
+  },
+
+  async setTestimonialPublished(
+    id: string,
+    isPublished: boolean
+  ): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        const idx = draft.testimonials.findIndex((t) => t.id === id);
+        if (idx >= 0) {
+          draft.testimonials[idx] = {
+            ...draft.testimonials[idx],
+            is_published: isPublished,
+            updated_at: new Date().toISOString(),
+          };
+        }
+      });
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+    await updateDoc(doc(db, TESTIMONIALS_COL, id), {
+      is_published: isPublished,
+      status: isPublished ? "published" : "hidden",
+      updatedAt: serverTimestamp(),
+      updated_at: new Date().toISOString(),
+    });
+    void adminLogs.append(
+      isPublished ? "TESTIMONIAL_PUBLISHED" : "TESTIMONIAL_HIDDEN",
+      `Testimonial ${id}`
+    );
+  },
+
+  async deleteTestimonial(id: string): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.testimonials = draft.testimonials.filter((t) => t.id !== id);
+      });
+      void adminLogs.append("TESTIMONIAL_DELETED", `Deleted testimonial ${id}`);
+      return;
+    }
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const ref = doc(db, TESTIMONIALS_COL, id);
+    const snap = await getDoc(ref).catch(() => null);
+    const oldAvatar = snap?.exists()
+      ? (snap.data().avatar_url as string | null | undefined)
+      : null;
+
+    await deleteDoc(ref);
+    void adminLogs.append("TESTIMONIAL_DELETED", `Deleted testimonial ${id}`);
+    if (oldAvatar) void cleanupUnusedMediaUrls([oldAvatar]);
   },
 
   async createEnquiry(payload: {
@@ -713,20 +1207,26 @@ export const firebaseRepo = {
     if (!db) throw new Error("Firestore is not configured.");
 
     const ref = await addDoc(collection(db, ENQUIRIES_COL), {
-      name: payload.name,
-      phone: payload.phone,
-      email: payload.email || "",
+      name: payload.name.trim(),
+      phone: payload.phone.trim(),
+      email: (payload.email || "").trim(),
+      property_id: payload.property_id || null,
+      property_title: payload.property_title || null,
+      interested_property_type: payload.interested_property_type || null,
+      preferred_location: payload.preferred_location || null,
+      budget_range: payload.budget_range || null,
+      // Dual-write fields compatible with admin-portal schema
       propertyId: payload.property_id || "",
       propertyTitle: payload.property_title || "",
       categoryName: payload.interested_property_type || "",
       preferredLocation: payload.preferred_location || "",
       budgetDisplay: payload.budget_range || "",
       customerDetails: {
-        name: payload.name,
-        email: payload.email || "",
-        phone: payload.phone,
+        name: payload.name.trim(),
+        email: (payload.email || "").trim(),
+        phone: payload.phone.trim(),
       },
-      message: payload.message || "",
+      message: (payload.message || "").trim(),
       status: "new",
       priority: "medium",
       source: "website",
@@ -740,8 +1240,10 @@ export const firebaseRepo = {
 
     void adminLogs.append(
       "NEW_ENQUIRY",
-      `${payload.name} (${payload.phone})${payload.property_title ? ` re: ${payload.property_title}` : ""}`,
-      payload.email || payload.name
+      `${payload.name.trim()} (${payload.phone.trim()})${
+        payload.property_title ? ` re: ${payload.property_title}` : ""
+      }`,
+      payload.email?.trim() || payload.name.trim()
     );
 
     return { id: ref.id, persisted: true };
@@ -805,7 +1307,9 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
     const snap = await getDocs(collection(db, ENQUIRIES_COL));
-    await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, ENQUIRIES_COL, d.id))));
+    await Promise.all(
+      snap.docs.map((d) => deleteDoc(doc(db, ENQUIRIES_COL, d.id)))
+    );
     void adminLogs.append(
       "ENQUIRIES_CLEARED",
       `Deleted all enquiries (${snap.size} records)`
@@ -813,13 +1317,60 @@ export const firebaseRepo = {
   },
 
   async saveSettings(settings: SiteSettings): Promise<void> {
+    assertNoBlobUrl(settings.logo_url, "Website logo");
+    (settings.hero_images || []).forEach((u, idx) =>
+      assertNoBlobUrl(u, `Hero banner #${idx + 1}`)
+    );
+    (settings.hero_banners || []).forEach((b, idx) =>
+      assertNoBlobUrl(b.image_url, `Hero banner #${idx + 1}`)
+    );
+
+    const normalizedBanners: HeroBannerItem[] =
+      settings.hero_banners && settings.hero_banners.length > 0
+        ? settings.hero_banners.slice(0, 7).map((b, idx) => ({
+            id: b.id || `banner-${idx + 1}`,
+            image_url: b.image_url.trim(),
+            caption: b.caption ?? "",
+            is_active: b.is_active !== false,
+            display_order: idx,
+          }))
+        : (settings.hero_images || DEFAULT_SITE_SETTINGS.hero_images)
+            .slice(0, 7)
+            .map((url, idx) => ({
+              id: `banner-${idx + 1}`,
+              image_url: url.trim(),
+              caption: "",
+              is_active: true,
+              display_order: idx,
+            }));
+
+    const activeHeroImages = normalizedBanners
+      .filter((b) => b.is_active && b.image_url)
+      .map((b) => b.image_url);
+
+    const effectiveHeroImages =
+      activeHeroImages.length > 0
+        ? activeHeroImages
+        : normalizedBanners.map((b) => b.image_url).filter(Boolean);
+
+    const finalSettings: SiteSettings = {
+      ...settings,
+      hero_images:
+        effectiveHeroImages.length > 0
+          ? effectiveHeroImages
+          : DEFAULT_SITE_SETTINGS.hero_images,
+      hero_banners: normalizedBanners,
+    };
+
     if (!isFirebaseConfigured) {
       previewStore.mutate((draft) => {
-        draft.settings = { ...settings };
+        draft.settings = { ...finalSettings };
       });
       void adminLogs.append(
         "SETTINGS_UPDATED",
-        `Hero slides: ${settings.hero_images?.length ?? 0}, delay: ${(settings.hero_slide_delay_ms ?? 4800) / 1000}s`
+        `Hero slides: ${finalSettings.hero_images.length} active, delay: ${
+          (finalSettings.hero_slide_delay_ms ?? 4800) / 1000
+        }s`
       );
       return;
     }
@@ -827,27 +1378,59 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
 
+    const settingsRef = doc(db, SETTINGS_COL, "global");
+    const prevSnap = await getDoc(settingsRef).catch(() => null);
+    const prevMediaUrls: string[] = [];
+    if (prevSnap?.exists()) {
+      const pd = prevSnap.data();
+      if (typeof pd.logo_url === "string") prevMediaUrls.push(pd.logo_url);
+      if (Array.isArray(pd.hero_images)) {
+        pd.hero_images.forEach((u: unknown) => {
+          if (typeof u === "string") prevMediaUrls.push(u);
+        });
+      }
+      if (Array.isArray(pd.hero_banners)) {
+        pd.hero_banners.forEach((b: { image_url?: string }) => {
+          if (typeof b?.image_url === "string") prevMediaUrls.push(b.image_url);
+        });
+      }
+    }
+
     await setDoc(
-      doc(db, SETTINGS_COL, "global"),
+      settingsRef,
       {
-        ...settings,
-        // Dual-write camelCase keys matching team's admin-portal system_settings/global
-        siteName: settings.business_name,
-        contactEmail: settings.email,
-        contactPhone: settings.phone,
-        officeAddress: settings.office_address,
-        heroImages: settings.hero_images,
-        heroSlideDelayMs: settings.hero_slide_delay_ms ?? 4800,
-        gscSiteUrl: settings.gsc_site_url ?? "",
-        logoUrl: settings.logo_url,
+        ...finalSettings,
+        // Dual-write camelCase keys matching admin-portal system_settings/global
+        siteName: finalSettings.business_name,
+        contactEmail: finalSettings.email,
+        contactPhone: finalSettings.phone,
+        officeAddress: finalSettings.office_address,
+        heroImages: finalSettings.hero_images,
+        heroSlideDelayMs: finalSettings.hero_slide_delay_ms ?? 4800,
+        gscSiteUrl: finalSettings.gsc_site_url ?? "",
+        logoUrl: finalSettings.logo_url,
         updatedAt: serverTimestamp(),
         updated_at: new Date().toISOString(),
       },
       { merge: true }
     );
+
+    // Clean up removed hero/logo media ONLY AFTER Firestore commit succeeded
+    const retainedSet = new Set([
+      finalSettings.logo_url,
+      ...finalSettings.hero_images,
+      ...normalizedBanners.map((b) => b.image_url),
+    ]);
+    const removedUrls = prevMediaUrls.filter((u) => !retainedSet.has(u));
+    if (removedUrls.length > 0) {
+      void cleanupUnusedMediaUrls(removedUrls);
+    }
+
     await adminLogs.append(
       "SETTINGS_UPDATED",
-      `Hero slides: ${settings.hero_images?.length ?? 0}, delay: ${(settings.hero_slide_delay_ms ?? 4800) / 1000}s`
+      `Hero slides: ${finalSettings.hero_images.length} active / ${
+        normalizedBanners.length
+      } total, delay: ${(finalSettings.hero_slide_delay_ms ?? 4800) / 1000}s`
     );
   },
 
@@ -857,6 +1440,7 @@ export const firebaseRepo = {
         draft.properties = [];
         draft.reels = [];
         draft.enquiries = [];
+        draft.testimonials = [];
         draft.settings = {
           ...DEFAULT_SITE_SETTINGS,
           hero_images: ["/images/hero-villa.jpg"],
@@ -874,6 +1458,7 @@ export const firebaseRepo = {
       PROPERTIES_COL,
       REELS_COL,
       ENQUIRIES_COL,
+      TESTIMONIALS_COL,
       "site_analytics",
       "activity_logs",
     ];

@@ -12,6 +12,7 @@ import {
 import type { SiteSettings } from "@/types/database";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 export function Footer({ settings }: { settings: SiteSettings }) {
   const whatsappUrl = buildWhatsAppUrl(
@@ -44,6 +45,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                   alt={`${settings.business_name} Logo`}
                   width={40}
                   height={40}
+                  unoptimized={shouldBypassImageOptimizer(settings.logo_url)}
                   className="h-full w-full object-contain"
                 />
               </div>

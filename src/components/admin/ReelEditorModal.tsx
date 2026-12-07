@@ -9,7 +9,10 @@ import {
   type ReelSourceType,
 } from "@/types/database";
 import { firebaseRepo } from "@/lib/firebase/repository";
-import { uploadMediaAsset } from "@/lib/firebase/storage";
+import {
+  isTemporaryBlobUrl,
+  uploadMediaAsset,
+} from "@/lib/firebase/storage";
 
 interface ReelEditorModalProps {
   reel: Reel | null;
@@ -46,6 +49,7 @@ export function ReelEditorModal({
   );
   const [isPublished, setIsPublished] = useState(reel?.is_published ?? true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,19 +58,31 @@ export function ReelEditorModal({
     onDone: (url: string) => void
   ) => {
     setUploading(true);
+    setUploadProgress(0);
     setError(null);
     try {
-      const uploaded = await uploadMediaAsset(file, "reels");
+      const uploaded = await uploadMediaAsset(file, "reels", (pct) =>
+        setUploadProgress(pct)
+      );
       onDone(uploaded.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      isTemporaryBlobUrl(thumbnailUrl) ||
+      isTemporaryBlobUrl(videoUrl)
+    ) {
+      setError("Temporary blob: URLs cannot be saved. Wait for uploads to complete.");
+      return;
+    }
+
     setSaving(true);
     setError(null);
 
@@ -312,7 +328,13 @@ export function ReelEditorModal({
               {(saving || uploading) && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
-              <span>{isEditing ? "Save Reel" : "Add Reel"}</span>
+              <span>
+                {uploading
+                  ? `Uploading (${uploadProgress}%)...`
+                  : isEditing
+                  ? "Save Reel"
+                  : "Add Reel"}
+              </span>
             </button>
           </div>
         </form>

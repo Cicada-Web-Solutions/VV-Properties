@@ -6,6 +6,15 @@ import {
   REEL_CATEGORIES,
 } from "@/types/database";
 
+const safePersistentUrl = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine(
+    (val) => !val.toLowerCase().startsWith("blob:"),
+    "Temporary browser blob: URLs cannot be saved. Upload the image first."
+  );
+
 export const enquirySchema = z.object({
   name: z
     .string()
@@ -45,7 +54,10 @@ export const propertySchema = z.object({
     .trim()
     .min(3, "Slug is required.")
     .max(200)
-    .regex(/^[a-z0-9-]+$/, "Slug may only contain lowercase letters, numbers, and hyphens."),
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug may only contain lowercase letters, numbers, and hyphens."
+    ),
   short_description: z.string().trim().max(320).default(""),
   description: z.string().trim().min(10, "Description is required.").max(10000),
   property_type: z.enum(PROPERTY_TYPES as [string, ...string[]]),
@@ -66,7 +78,7 @@ export const propertySchema = z.object({
   map_url: z.string().trim().max(500).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
-  cover_image_url: z.string().trim().max(1000).optional().nullable(),
+  cover_image_url: safePersistentUrl.optional().nullable(),
 });
 
 export type PropertyInput = z.infer<typeof propertySchema>;
@@ -78,8 +90,8 @@ export const reelSchema = z.object({
   location: z.string().trim().max(120).optional().nullable(),
   source_type: z.enum(["instagram", "hosted_video", "uploaded_video"]),
   instagram_url: z.string().trim().max(500).optional().nullable(),
-  video_url: z.string().trim().max(1000).optional().nullable(),
-  thumbnail_url: z.string().trim().min(1, "Thumbnail image is required.").max(1000),
+  video_url: safePersistentUrl.optional().nullable(),
+  thumbnail_url: safePersistentUrl.min(1, "Thumbnail image is required."),
   duration_label: z.string().trim().max(24).optional().nullable(),
   display_order: z.coerce.number().int().min(0).default(0),
   is_published: z.boolean().default(true),
@@ -88,6 +100,23 @@ export const reelSchema = z.object({
 
 export type ReelInput = z.infer<typeof reelSchema>;
 
+export const testimonialSchema = z.object({
+  author_name: z.string().trim().min(2, "Customer name is required.").max(120),
+  author_role: z.string().trim().max(120).default("Verified Buyer"),
+  location: z.string().trim().max(120).default("Coimbatore"),
+  quote: z
+    .string()
+    .trim()
+    .min(10, "Testimonial text must be at least 10 characters.")
+    .max(1500),
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  avatar_url: safePersistentUrl.optional().nullable(),
+  is_published: z.boolean().default(true),
+  display_order: z.coerce.number().int().min(0).default(0),
+});
+
+export type TestimonialInput = z.infer<typeof testimonialSchema>;
+
 export const enquiryUpdateSchema = z.object({
   status: z.enum(ENQUIRY_STATUSES as [string, ...string[]]),
   internal_notes: z.string().max(4000).default(""),
@@ -95,9 +124,9 @@ export const enquiryUpdateSchema = z.object({
 
 export const siteSettingsSchema = z.object({
   business_name: z.string().trim().min(2).max(120),
-  logo_url: z.string().trim().min(1).max(1000),
+  logo_url: safePersistentUrl.min(1),
   hero_images: z
-    .array(z.string().trim().min(1).max(1000))
+    .array(safePersistentUrl.min(1))
     .min(1)
     .max(10)
     .default([
@@ -109,6 +138,7 @@ export const siteSettingsSchema = z.object({
       "/images/commercial-hub.jpg",
       "/images/cta-twilight.jpg",
     ]),
+  hero_slide_delay_ms: z.coerce.number().int().min(1000).max(30000).default(4800),
   phone: z.string().trim().max(40).default(""),
   whatsapp_number: z.string().trim().max(40).default(""),
   email: z.string().trim().max(140).default(""),
@@ -117,6 +147,7 @@ export const siteSettingsSchema = z.object({
   google_business_url: z.string().trim().max(500).default(""),
   google_place_id: z.string().trim().max(200).default(""),
   google_maps_embed_url: z.string().trim().max(1000).default(""),
+  gsc_site_url: z.string().trim().max(500).optional(),
   instagram_url: z.string().trim().max(500).default(""),
   instagram_handle: z.string().trim().max(80).default(""),
   facebook_url: z.string().trim().max(500).default(""),

@@ -6,34 +6,94 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function getUserRole() {
-      return ('role' in request.auth.token)
-        ? request.auth.token.role
-        : (firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-            ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
-            : null);
+    function hasUserDoc() {
+      return isAuthenticated()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function userDocData() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isNotDeactivated() {
+      return !hasUserDoc()
+        || userDocData().get('isActive', true) != false;
+    }
+
+    function isPrimaryBootstrapAdmin() {
+      return isAuthenticated()
+        && request.auth.uid == 'gP6ikMC5DiejRrAsnPlm1F8ZhUn2'
+        && !hasUserDoc();
+    }
+
+    function hasAdminTokenClaim() {
+      return isAuthenticated()
+        && request.auth.token.get('role', '') in ['super_admin', 'admin']
+        && isNotDeactivated();
+    }
+
+    function hasActiveAdminDoc() {
+      return hasUserDoc()
+        && userDocData().get('isActive', true) != false
+        && userDocData().get('role', '') in ['super_admin', 'admin'];
     }
 
     function isAdmin() {
-      return isAuthenticated() && (
-        !firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) ||
-        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isActive != false
-      );
+      return hasAdminTokenClaim() || hasActiveAdminDoc() || isPrimaryBootstrapAdmin();
     }
 
-    function isMediaUploader() {
-      return isAdmin();
+    function isValidImage() {
+      return request.resource != null
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
     }
 
-    // Properties media (images, galleries, brochures)
-    match /properties/{propertyId}/{allPaths=**} {
-      allow read: if true; // Public access for viewing listings
-      allow write: if isMediaUploader();
+    function isValidMedia() {
+      return request.resource != null
+        && (
+          (request.resource.contentType.matches('image/.*') && request.resource.size <= 10 * 1024 * 1024)
+          || (request.resource.contentType.matches('video/.*') && request.resource.size <= 50 * 1024 * 1024)
+        );
     }
 
-    // Personal user files (IDs, agreements, profile pictures)
+    // Properties cover & gallery media (public read; admin-only upload & delete)
+    match /properties/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMedia();
+      allow delete: if isAdmin();
+    }
+
+    // Hero banners, testimonials, brand assets, reels media
+    match /banners/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    match /testimonials/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    match /brand-assets/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    match /reels/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMedia();
+      allow delete: if isAdmin();
+    }
+
+    // Admin profile avatars & user files
     match /users/{userId}/{allPaths=**} {
-      allow read, write: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow read: if true;
+      allow create, update: if isAdmin() && (request.auth.uid == userId || isAdmin()) && isValidImage();
+      allow delete: if isAdmin();
     }
   }
 }

@@ -8,12 +8,14 @@ import type {
   Property,
   Reel,
   SiteSettings,
+  Testimonial,
 } from "@/types/database";
 
 export interface PreviewState {
   properties: Property[];
   reels: Reel[];
   enquiries: Enquiry[];
+  testimonials: Testimonial[];
   settings: SiteSettings;
 }
 
@@ -25,6 +27,7 @@ function getDefaultState(): PreviewState {
     properties: [...DEMO_PROPERTIES],
     reels: [...DEMO_REELS],
     enquiries: [],
+    testimonials: [],
     settings: { ...DEFAULT_SITE_SETTINGS },
   };
 }
@@ -44,6 +47,9 @@ export const previewStore = {
           : [...DEMO_PROPERTIES],
         reels: Array.isArray(parsed.reels) ? parsed.reels : [...DEMO_REELS],
         enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
+        testimonials: Array.isArray(parsed.testimonials)
+          ? parsed.testimonials
+          : [],
         settings: {
           ...DEFAULT_SITE_SETTINGS,
           ...(parsed.settings ?? {}),
@@ -70,9 +76,13 @@ export const previewStore = {
       properties: [...current.properties],
       reels: [...current.reels],
       enquiries: [...current.enquiries],
+      testimonials: [...current.testimonials],
       settings: {
         ...current.settings,
         hero_images: [...(current.settings.hero_images ?? [])],
+        hero_banners: current.settings.hero_banners
+          ? current.settings.hero_banners.map((b) => ({ ...b }))
+          : undefined,
       },
     };
     updater(draft);

@@ -2,53 +2,109 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ENTERPRISE ADMIN ROLE-BASED ACCESS CONTROL (RBAC)
+    // =========================================================================
+    // V.V PROPERTIES — HARDENED ROLE-BASED ACCESS CONTROL (RBAC)
+    // =========================================================================
+    // Every admin MUST have an active `users/{uid}` document with
+    // `role in ['super_admin', 'admin']` and `isActive != false`, OR an active
+    // Firebase Auth custom claim `role in ['super_admin', 'admin']`.
+    //
+    // Anonymous self-registered Firebase Auth accounts WITHOUT an explicit
+    // admin record are strictly DENIED all administrative access.
+    //
+    // Safe zero-lockout bootstrap: the verified primary admin UID
+    // (`gP6ikMC5DiejRrAsnPlm1F8ZhUn2`) retains bootstrap super_admin access
+    // ONLY if their `users/{uid}` doc has not yet been created; once created,
+    // normal `users/{uid}` `role` + `isActive` rules govern completely.
+    // =========================================================================
+
     function isAuthenticated() {
       return request.auth != null;
     }
 
     function hasUserDoc() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
     function userDocData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function isActiveAccount() {
-      return !hasUserDoc() || userDocData().isActive != false;
+    function isNotDeactivated() {
+      return !hasUserDoc()
+        || !('isActive' in userDocData())
+        || userDocData().isActive != false;
     }
 
-    function getUserRole() {
-      return ('role' in request.auth.token)
-        ? request.auth.token.role
-        : (hasUserDoc() && ('role' in userDocData()) ? userDocData().role : 'super_admin');
+    function isPrimaryBootstrapAdmin() {
+      return isAuthenticated()
+        && request.auth.uid == 'gP6ikMC5DiejRrAsnPlm1F8ZhUn2'
+        && !hasUserDoc();
     }
 
-    // All Firebase Authentication accounts are provisioned exclusively by admins
-    // in Firebase Console (no public registration), so every active authenticated
-    // user is authorized as a full Super Admin.
-    function isSuperAdmin() {
-      return isAuthenticated() && isActiveAccount();
+    function hasAdminTokenClaim() {
+      return isAuthenticated()
+        && request.auth.token.get('role', '') in ['super_admin', 'admin']
+        && isNotDeactivated();
+    }
+
+    function hasSuperAdminTokenClaim() {
+      return isAuthenticated()
+        && request.auth.token.get('role', '') == 'super_admin'
+        && isNotDeactivated();
+    }
+
+    function hasActiveAdminDoc() {
+      return hasUserDoc()
+        && userDocData().get('isActive', true) != false
+        && userDocData().get('role', '') in ['super_admin', 'admin'];
+    }
+
+    function hasActiveSuperAdminDoc() {
+      return hasUserDoc()
+        && userDocData().get('isActive', true) != false
+        && userDocData().get('role', '') == 'super_admin';
     }
 
     function isAdmin() {
-      return isAuthenticated() && isActiveAccount();
+      return hasAdminTokenClaim() || hasActiveAdminDoc() || isPrimaryBootstrapAdmin();
+    }
+
+    function isSuperAdmin() {
+      return hasSuperAdminTokenClaim() || hasActiveSuperAdminDoc() || isPrimaryBootstrapAdmin();
     }
 
     function isSelf(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // 1. Users Collection (self-read or admin read; only super_admin can modify roles)
+    // 1. Users Collection
+    // - Self can read own doc; active admins can read team directory.
+    // - Only super_admin can create accounts, delete other accounts, or alter roles/isActive.
+    // - Regular active admin can update only their own non-privileged profile fields.
     match /users/{userId} {
       allow read: if isSelf(userId) || isAdmin();
-      allow write: if isSuperAdmin();
+      allow create: if isSuperAdmin()
+        && request.resource.data.get('role', '') in ['super_admin', 'admin']
+        && ('isActive' in request.resource.data)
+        && request.resource.data.isActive is bool;
+      allow delete: if isSuperAdmin() && request.auth.uid != userId;
+      allow update: if isSuperAdmin()
+        || (
+          isSelf(userId)
+          && hasActiveAdminDoc()
+          && request.resource.data.get('role', '') == resource.data.get('role', '')
+          && request.resource.data.get('isActive', true) == resource.data.get('isActive', true)
+        );
     }
 
-    // 2. Properties Collection (public read ONLY when published & active; admin-only writes)
+    // 2. Properties Collection
+    // - Public visitors can read ALL published properties (Available, Booked, Sold).
+    // - Drafts (`is_published == false`) are strictly hidden from public visitors.
+    // - Only verified active admins can create, update, or delete properties.
     match /properties/{propertyId} {
-      allow read: if (resource.data.status == 'active' && resource.data.is_published != false) || isAdmin();
+      allow read: if resource.data.is_published == true || isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
@@ -58,14 +114,23 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 4. Enquiries Collection (validated public create; admin-only read/update/delete)
+    // 4. Enquiries Collection
+    // - Public visitors can ONLY submit validated new enquiries (no reading/editing).
+    // - Only verified active admins can read, update, or delete enquiries.
     match /enquiries/{enquiryId} {
       allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 160
         && request.resource.data.phone is string
         && request.resource.data.phone.size() >= 6
-        && request.resource.data.phone.size() <= 35;
+        && request.resource.data.phone.size() <= 35
+        && (!('message' in request.resource.data)
+          || (request.resource.data.message is string
+            && request.resource.data.message.size() <= 2500))
+        && (!('status' in request.resource.data)
+          || request.resource.data.status in ['new', 'New'])
+        && (!('internal_notes' in request.resource.data)
+          || request.resource.data.internal_notes == '');
       allow read, update, delete: if isAdmin();
 
       match /followups/{followupId} {
@@ -75,22 +140,24 @@ service cloud.firestore {
 
     // 5. Site Visits Collection
     match /site_visits/{visitId} {
-      allow create: if isAuthenticated();
-      allow read, update, delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
-    // 6. Activity Logs (24h rolling plain-text logs: admin read/delete, admin or enquiry create)
+    // 6. Activity Logs (24h rolling plain-text logs)
+    // - Admin read/create/delete; immutable updates; validated public NEW_ENQUIRY create.
     match /activity_logs/{logId} {
       allow read, delete: if isAdmin();
       allow create: if isAdmin() || (
-        request.resource.data.action == 'NEW_ENQUIRY' &&
-        request.resource.data.textLine is string &&
-        request.resource.data.textLine.size() <= 600
+        request.resource.data.action == 'NEW_ENQUIRY'
+        && request.resource.data.textLine is string
+        && request.resource.data.textLine.size() > 0
+        && request.resource.data.textLine.size() <= 600
+        && request.resource.data.timestampMs is number
       );
       allow update: if false;
     }
 
-    // 7. System Settings (public read for live frontend; admin-only writes)
+    // 7. System Settings & Hero Banners (public read for live frontend; admin-only writes)
     match /system_settings/{docId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
@@ -102,10 +169,15 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // 9. Media Library (Spark Free-Plan image storage in Firestore; admin-only writes)
+    // 9. Media Library (Spark Free-Plan compressed image storage; public read, admin writes)
     match /media_library/{mediaId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() > 0
+        && request.resource.data.dataUrl.size() <= 950000
+        && request.resource.data.mimeType is string;
+      allow delete: if isAdmin();
     }
 
     // 10. Web Pages & Testimonials
@@ -115,11 +187,13 @@ service cloud.firestore {
     }
 
     match /testimonials/{testimonialId} {
-      allow read: if resource.data.status == 'published' || isAdmin();
-      allow write: if isAdmin();
+      allow read: if resource.data.is_published == true
+        || resource.data.status == 'published'
+        || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // 11. Daily Website Visit Counter (public increment; admin read/delete)
+    // 11. Daily Website Visit Counter
     match /site_analytics/{dateKey} {
       allow read, delete: if isAdmin();
       allow create, update: if request.resource.data.date is string

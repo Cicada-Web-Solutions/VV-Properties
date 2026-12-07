@@ -28,6 +28,7 @@ import { useLiveProperties } from "@/components/providers/LiveDataProvider";
 import { SERVICES_DATA, type ServiceItem } from "@/lib/data/services-data";
 import type { Property } from "@/types/database";
 import { cn } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -160,6 +161,7 @@ export function FeaturedPropertiesTicker({
                     src={cover}
                     alt={property.title}
                     fill
+                    unoptimized={shouldBypassImageOptimizer(cover)}
                     sizes="112px"
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />

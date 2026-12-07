@@ -9,17 +9,33 @@ import {
 } from "@/lib/data/google-reviews";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { TextReveal } from "@/components/animations/TextReveal";
-import type { SiteSettings } from "@/types/database";
-import { useLiveSettings } from "@/components/providers/LiveDataProvider";
+import type { SiteSettings, Testimonial } from "@/types/database";
+import {
+  useLiveSettings,
+  useLiveTestimonials,
+} from "@/components/providers/LiveDataProvider";
+
+interface DisplayReviewCard {
+  id: string;
+  authorName: string;
+  rating: number;
+  subtitle: string;
+  text: string;
+  badge: string;
+  avatarUrl?: string | null;
+}
 
 export function TestimonialsCarousel({
   settings,
   initialReviews,
+  initialTestimonials = [],
 }: {
   settings: SiteSettings;
   initialReviews?: GoogleReviewsPayload;
+  initialTestimonials?: Testimonial[];
 }) {
   const liveSettings = useLiveSettings(settings);
+  const liveTestimonials = useLiveTestimonials(initialTestimonials);
   const [data, setData] = useState<GoogleReviewsPayload>(
     initialReviews ?? VERIFIED_GMB_REVIEWS
   );
@@ -43,6 +59,30 @@ export function TestimonialsCarousel({
     align: "start",
     loop: true,
   });
+
+  // Merge published Firestore testimonials ahead of verified Google reviews
+  // so admin edits/additions appear immediately on the homepage carousel.
+  const firestoreCards: DisplayReviewCard[] = liveTestimonials.map((t) => ({
+    id: `testimonial-${t.id}`,
+    authorName: t.author_name,
+    rating: t.rating,
+    subtitle: [t.author_role, t.location].filter(Boolean).join(" · "),
+    text: t.quote,
+    badge: "Client Review",
+    avatarUrl: t.avatar_url,
+  }));
+
+  const googleCards: DisplayReviewCard[] = data.reviews.map((item) => ({
+    id: item.id,
+    authorName: item.authorName,
+    rating: item.rating,
+    subtitle: item.relativeTime,
+    text: item.text,
+    badge: "Google",
+    avatarUrl: null,
+  }));
+
+  const displayCards: DisplayReviewCard[] = [...firestoreCards, ...googleCards];
 
   return (
     <section className="py-16 sm:py-24">
@@ -105,7 +145,7 @@ export function TestimonialsCarousel({
         <ScrollReveal delay={0.1}>
           <div className="overflow-hidden" ref={emblaRef}>
             <div className="flex -ml-5">
-              {data.reviews.map((item) => {
+              {displayCards.map((item) => {
                 const initial = item.authorName.trim().charAt(0).toUpperCase();
                 return (
                   <div
@@ -121,7 +161,7 @@ export function TestimonialsCarousel({
                             ))}
                           </div>
                           <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#0284C7]">
-                            Google
+                            {item.badge}
                           </span>
                         </div>
 
@@ -131,15 +171,24 @@ export function TestimonialsCarousel({
                       </div>
 
                       <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm shrink-0">
-                          {initial}
-                        </span>
+                        {item.avatarUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.avatarUrl}
+                            alt={item.authorName}
+                            className="h-10 w-10 rounded-full object-cover border border-[#E2E8F0] shrink-0"
+                          />
+                        ) : (
+                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm shrink-0">
+                            {initial}
+                          </span>
+                        )}
                         <div className="min-w-0">
                           <p className="text-[14px] font-medium text-[#111111] truncate">
                             {item.authorName}
                           </p>
                           <p className="text-[12px] text-[#737373] truncate">
-                            {item.relativeTime}
+                            {item.subtitle}
                           </p>
                         </div>
                       </div>

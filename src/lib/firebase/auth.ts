@@ -4,68 +4,176 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { getFirebaseServices, isFirebaseConfigured } from "./config";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  getFirebaseServices,
+  isFirebaseConfigured,
+  isProductionBuild,
+} from "./config";
 import { adminLogs } from "./logs";
+import type { AdminRole } from "@/types/database";
 
 export const ADMIN_PREVIEW_SESSION_KEY = "vv_admin_preview_session";
 
+/**
+ * Verified primary admin UID discovered from existing production Firestore
+ * `media_library.uploadedBy` records in project `v-v-properties`.
+ * Used strictly as a one-time bootstrap safeguard if `users/{uid}` has not
+ * yet been created so the primary admin is never locked out during rule rollout.
+ */
+export const PRIMARY_BOOTSTRAP_ADMIN_UID = "gP6ikMC5DiejRrAsnPlm1F8ZhUn2";
+
+export function isPreviewModeAllowed(): boolean {
+  return !isFirebaseConfigured && !isProductionBuild;
+}
+
 export function hasPreviewAdminSession(): boolean {
+  if (!isPreviewModeAllowed()) return false;
   if (typeof window === "undefined") return false;
   return window.sessionStorage.getItem(ADMIN_PREVIEW_SESSION_KEY) === "1";
 }
 
 export function setPreviewAdminSession(active: boolean): void {
   if (typeof window === "undefined") return;
-  if (active) {
+  if (active && isPreviewModeAllowed()) {
     window.sessionStorage.setItem(ADMIN_PREVIEW_SESSION_KEY, "1");
   } else {
     window.sessionStorage.removeItem(ADMIN_PREVIEW_SESSION_KEY);
   }
 }
 
+export interface AdminRoleVerification {
+  role: AdminRole;
+  hasUserDoc: boolean;
+  isActive: boolean;
+  source: "firestore_user_doc" | "custom_claim" | "primary_bootstrap";
+}
+
+function normalizeAdminRole(raw: unknown): AdminRole | null {
+  if (raw === "super_admin") return "super_admin";
+  if (raw === "admin") return "admin";
+  return null;
+}
+
 /**
- * Because public sign-up is disabled and accounts are provisioned exclusively
- * in Firebase Console Authentication, every valid Firebase user is an active
- * Super Admin unless explicitly deactivated via users/{uid}.isActive === false.
+ * Strictly verifies that a Firebase Authentication user is an authorized,
+ * active administrator (`super_admin` or `admin`).
+ *
+ * - Rejects deactivated accounts (`users/{uid}.isActive === false`).
+ * - Rejects self-registered / unauthorized accounts with no `users/{uid}` admin
+ *   record and no admin custom claim.
+ * - Automatically bootstraps `users/{PRIMARY_BOOTSTRAP_ADMIN_UID}` once if the
+ *   verified primary admin logs in before manually creating their user doc.
  */
-export async function verifyAdminRole(user: User): Promise<string | null> {
+export async function verifyAdminRoleDetailed(
+  user: User
+): Promise<AdminRoleVerification | null> {
   if (!user || !user.uid) return null;
 
-  try {
-    const { db } = getFirebaseServices();
-    if (db) {
-      const userDoc = await getDoc(doc(db, "users", user.uid)).catch(
-        () => null
-      );
-      if (userDoc?.exists()) {
-        const data = userDoc.data();
-        if (data.isActive === false) return null;
-        if (typeof data.role === "string" && data.role) {
-          return data.role;
-        }
-      }
-    }
+  const { db } = getFirebaseServices();
+  let userDocExists = false;
+  let userDocData: Record<string, unknown> | null = null;
 
-    const tokenResult = await getIdTokenResult(user).catch(() => null);
-    const claimRole = tokenResult?.claims?.role;
-    if (typeof claimRole === "string" && claimRole) {
-      return claimRole;
+  if (db) {
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (snap.exists()) {
+        userDocExists = true;
+        userDocData = snap.data() as Record<string, unknown>;
+      }
+    } catch {
+      // Fall through to custom claim check if rules block user doc read
     }
-  } catch {
-    // Fallback cleanly to super_admin when Firestore rules are not readable yet
   }
 
-  return "super_admin";
+  // Explicitly deactivated account is ALWAYS denied — even if cached token claims exist
+  if (userDocExists && userDocData?.isActive === false) {
+    return null;
+  }
+
+  // 1. Authoritative Firestore `users/{uid}` role
+  if (userDocExists && userDocData) {
+    const docRole = normalizeAdminRole(userDocData.role);
+    if (docRole) {
+      return {
+        role: docRole,
+        hasUserDoc: true,
+        isActive: true,
+        source: "firestore_user_doc",
+      };
+    }
+    // User doc exists with a non-admin role -> deny
+    return null;
+  }
+
+  // 2. Firebase Auth custom claims role
+  try {
+    const tokenResult = await getIdTokenResult(user);
+    const claimRole = normalizeAdminRole(tokenResult?.claims?.role);
+    if (claimRole) {
+      return {
+        role: claimRole,
+        hasUserDoc: false,
+        isActive: true,
+        source: "custom_claim",
+      };
+    }
+  } catch {
+    // Ignore token claim lookup errors
+  }
+
+  // 3. One-time zero-lockout bootstrap ONLY for the verified primary admin UID
+  if (user.uid === PRIMARY_BOOTSTRAP_ADMIN_UID) {
+    let bootstrappedDoc = false;
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          {
+            email: user.email || "",
+            displayName:
+              user.displayName ||
+              user.email?.split("@")[0] ||
+              "V.V Properties Super Admin",
+            phone: user.phoneNumber || "",
+            role: "super_admin",
+            photoURL: user.photoURL || "",
+            isActive: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        bootstrappedDoc = true;
+      } catch {
+        // Admin still retains bootstrap access to view guidance in Settings
+      }
+    }
+    return {
+      role: "super_admin",
+      hasUserDoc: bootstrappedDoc,
+      isActive: true,
+      source: bootstrappedDoc ? "firestore_user_doc" : "primary_bootstrap",
+    };
+  }
+
+  return null;
+}
+
+export async function verifyAdminRole(user: User): Promise<AdminRole | null> {
+  const details = await verifyAdminRoleDetailed(user);
+  return details ? details.role : null;
 }
 
 export async function signInAdminWithFirebase(
   email: string,
   password: string
-): Promise<{ user: User; role: string }> {
+): Promise<{ user: User; role: AdminRole }> {
   if (!isFirebaseConfigured) {
     throw new Error(
-      "Firebase environment keys are not configured yet. Add NEXT_PUBLIC_FIREBASE_* to .env.local or use Admin Preview Mode."
+      isProductionBuild
+        ? "Firebase environment variables are missing in this deployment. Configure NEXT_PUBLIC_FIREBASE_* in Vercel Project Settings."
+        : "Firebase environment keys are not configured yet. Add NEXT_PUBLIC_FIREBASE_* to .env.local or use local Admin Preview Mode."
     );
   }
 
@@ -87,29 +195,48 @@ export async function signInAdminWithFirebase(
         "Firebase Authentication is not enabled yet in Firebase Console for this project. Open Firebase Console -> Build -> Authentication -> Get Started and enable Email/Password."
       );
     }
+    if (
+      code === "auth/invalid-credential" ||
+      code === "auth/wrong-password" ||
+      code === "auth/user-not-found"
+    ) {
+      throw new Error("Invalid admin email or password.");
+    }
+    if (code === "auth/user-disabled") {
+      throw new Error("This administrator account has been disabled.");
+    }
+    if (code === "auth/too-many-requests") {
+      throw new Error(
+        "Too many failed sign-in attempts. Please wait a moment and try again."
+      );
+    }
     throw err;
   }
 
-  const role = await verifyAdminRole(cred.user);
-  if (!role) {
-    await signOut(auth);
-    throw new Error("This administrator account has been deactivated.");
+  const verified = await verifyAdminRoleDetailed(cred.user);
+  if (!verified) {
+    await signOut(auth).catch(() => null);
+    throw new Error(
+      "Access denied. This account is either deactivated or does not have an active administrator role in Firestore users/{uid}."
+    );
   }
 
   void adminLogs.append(
     "ADMIN_LOGIN",
-    `Signed into Admin Portal (${role})`,
+    `Signed into Admin Portal (${verified.role})`,
     cred.user.email || cred.user.uid
   );
 
-  return { user: cred.user, role };
+  return { user: cred.user, role: verified.role };
 }
 
 export async function signOutAdmin(): Promise<void> {
   const { auth } = getFirebaseServices();
   const currentEmail = auth?.currentUser?.email;
   if (currentEmail) {
-    void adminLogs.append("ADMIN_LOGOUT", "Signed out of Admin Portal", currentEmail);
+    await adminLogs
+      .append("ADMIN_LOGOUT", "Signed out of Admin Portal", currentEmail)
+      .catch(() => null);
   }
   setPreviewAdminSession(false);
   if (!isFirebaseConfigured) return;

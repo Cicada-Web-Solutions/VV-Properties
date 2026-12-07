@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -21,19 +22,25 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  MessageCircle,
   MessageSquare,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Settings,
+  Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { signOutAdmin } from "@/lib/firebase/auth";
 import { firebaseRepo } from "@/lib/firebase/repository";
 import { previewStore } from "@/lib/firebase/previewStore";
-import { uploadMediaAsset } from "@/lib/firebase/storage";
+import {
+  shouldBypassImageOptimizer,
+  uploadMediaAsset,
+} from "@/lib/firebase/storage";
 import { downloadTextFile } from "@/lib/firebase/logs";
 import {
   deleteMediaLibraryItem,
@@ -45,25 +52,35 @@ import {
 } from "@/lib/firebase/mediaLibrary";
 import {
   ENQUIRY_STATUSES,
+  type AdminRole,
   type Enquiry,
   type EnquiryStatus,
+  type HeroBannerItem,
   type Property,
   type Reel,
   type SiteSettings,
+  type Testimonial,
 } from "@/types/database";
-import { cn, formatPropertyPrice } from "@/lib/utils/format";
+import {
+  buildWhatsAppUrl,
+  cn,
+  formatPropertyPrice,
+} from "@/lib/utils/format";
 import { PropertyEditorModal } from "./PropertyEditorModal";
 import { ReelEditorModal } from "./ReelEditorModal";
+import { TestimonialEditorModal } from "./TestimonialEditorModal";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminLogsTab } from "./AdminLogsTab";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
+  adminRole: AdminRole;
   mode: "live" | "preview";
   initialPermissionDenied?: boolean;
   initialProperties: Property[];
   initialReels: Reel[];
   initialEnquiries: Enquiry[];
+  initialTestimonials: Testimonial[];
   initialSettings: SiteSettings;
 }
 
@@ -72,17 +89,47 @@ type AdminTab =
   | "hero"
   | "properties"
   | "reels"
+  | "testimonials"
   | "enquiries"
   | "logs"
   | "settings";
 
+const HERO_DEFAULTS = [
+  "/images/hero-villa.jpg",
+  "/images/villa-duplex.jpg",
+  "/images/intro-courtyard.jpg",
+  "/images/independent-house.jpg",
+  "/images/plot-layout.jpg",
+  "/images/commercial-hub.jpg",
+  "/images/cta-twilight.jpg",
+];
+
+function deriveHeroBanners(settings: SiteSettings): HeroBannerItem[] {
+  if (settings.hero_banners && settings.hero_banners.length > 0) {
+    return settings.hero_banners.slice(0, 7);
+  }
+  const imgs =
+    settings.hero_images && settings.hero_images.length > 0
+      ? settings.hero_images.slice(0, 7)
+      : HERO_DEFAULTS;
+  return imgs.map((url, idx) => ({
+    id: `banner-${idx + 1}`,
+    image_url: url,
+    caption: "",
+    is_active: true,
+    display_order: idx,
+  }));
+}
+
 export function AdminDashboardClient({
   adminEmail,
+  adminRole,
   mode,
   initialPermissionDenied = false,
   initialProperties,
   initialReels,
   initialEnquiries,
+  initialTestimonials,
   initialSettings,
 }: AdminDashboardClientProps) {
   const router = useRouter();
@@ -94,6 +141,7 @@ export function AdminDashboardClient({
       param === "hero" ||
       param === "properties" ||
       param === "reels" ||
+      param === "testimonials" ||
       param === "enquiries" ||
       param === "logs" ||
       param === "settings"
@@ -102,23 +150,41 @@ export function AdminDashboardClient({
     }
     return "overview";
   });
+
   const [permissionDenied, setPermissionDenied] = useState(
     initialPermissionDenied
   );
+  const [actionError, setActionError] = useState<string | null>(null);
   const [properties, setProperties] = useState<Property[]>(initialProperties);
   const [reels, setReels] = useState<Reel[]>(initialReels);
   const [enquiries, setEnquiries] = useState<Enquiry[]>(initialEnquiries);
-  const [settings, setSettings] = useState<SiteSettings>(initialSettings);
+  const [testimonials, setTestimonials] =
+    useState<Testimonial[]>(initialTestimonials);
+  const [settings, setSettingsState] = useState<SiteSettings>(initialSettings);
+  const settingsDirtyRef = useRef(false);
 
-  const [editingProperty, setEditingProperty] = useState<Property | null | undefined>(
+  const setSettings: React.Dispatch<React.SetStateAction<SiteSettings>> =
+    useCallback((updater) => {
+      settingsDirtyRef.current = true;
+      setSettingsState(updater);
+    }, []);
+
+  const [editingProperty, setEditingProperty] = useState<
+    Property | null | undefined
+  >(undefined);
+  const [editingReel, setEditingReel] = useState<Reel | null | undefined>(
     undefined
   );
-  const [editingReel, setEditingReel] = useState<Reel | null | undefined>(undefined);
+  const [editingTestimonial, setEditingTestimonial] = useState<
+    Testimonial | null | undefined
+  >(undefined);
+
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsStatus, setSettingsStatus] = useState<string | null>(null);
-  const [uploadingSlideIdx, setUploadingSlideIdx] = useState<number | "bulk" | null>(
-    null
-  );
+  const [uploadingSlideIdx, setUploadingSlideIdx] = useState<
+    number | "bulk" | null
+  >(null);
+  const [slideUploadProgress, setSlideUploadProgress] = useState(0);
   const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mediaItems, setMediaItems] = useState<MediaLibraryItem[]>([]);
@@ -141,57 +207,101 @@ export function AdminDashboardClient({
       const res = await fetchMediaAndStorageStats();
       setMediaItems(res.mediaItems);
       setStorageStats(res.stats);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to calculate storage usage."
+      );
     } finally {
       setRefreshingStorage(false);
     }
   }, []);
 
+  // Live Firestore subscriptions for Admin Dashboard (cross-device sync + live enquiries)
+  useEffect(() => {
+    const unsub = firebaseRepo.subscribeAdminData({
+      onProperties: setProperties,
+      onReels: setReels,
+      onEnquiries: setEnquiries,
+      onTestimonials: setTestimonials,
+      onSettings: (nextSettings) => {
+        if (!settingsDirtyRef.current) {
+          setSettingsState(nextSettings);
+        }
+      },
+      onPermissionDenied: setPermissionDenied,
+    });
+    return () => unsub();
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void fetchMediaAndStorageStats().then((res) => {
-      if (!active) return;
-      setMediaItems(res.mediaItems);
-      setStorageStats(res.stats);
-    });
+    void fetchMediaAndStorageStats()
+      .then((res) => {
+        if (!active) return;
+        setMediaItems(res.mediaItems);
+        setStorageStats(res.stats);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
   const refreshData = async () => {
-    const [data, storageRes] = await Promise.all([
-      firebaseRepo.fetchAllAdminData(),
-      fetchMediaAndStorageStats(),
-    ]);
-    setProperties(data.properties);
-    setReels(data.reels);
-    setEnquiries(data.enquiries);
-    setSettings(data.settings);
-    setPermissionDenied(Boolean(data.permissionDenied));
-    setMediaItems(storageRes.mediaItems);
-    setStorageStats(storageRes.stats);
+    setActionError(null);
+    try {
+      const [data, storageRes] = await Promise.all([
+        firebaseRepo.fetchAllAdminData(),
+        fetchMediaAndStorageStats(),
+      ]);
+      setProperties(data.properties);
+      setReels(data.reels);
+      setEnquiries(data.enquiries);
+      setTestimonials(data.testimonials);
+      settingsDirtyRef.current = false;
+      setSettingsState(data.settings);
+      setPermissionDenied(Boolean(data.permissionDenied));
+      setMediaItems(storageRes.mediaItems);
+      setStorageStats(storageRes.stats);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to refresh dashboard data."
+      );
+    }
   };
 
   const handleClearAllStorage = async () => {
     if (
       !confirm(
-        "WARNING: This will erase ALL stored data — uploaded media library photos, properties, reels, enquiries, analytics visits, activity logs, and custom site settings. Continue?"
+        "WARNING: This will erase ALL stored data — uploaded media library photos, properties, reels, testimonials, enquiries, analytics visits, activity logs, and custom site settings. Continue?"
       )
     ) {
       return;
     }
     setClearingStorage(true);
+    setActionError(null);
     try {
       await firebaseRepo.clearAllStorage();
       await refreshData();
       setSettingsStatus("All storage and database collections were erased.");
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to clear storage."
+      );
     } finally {
       setClearingStorage(false);
     }
   };
 
   const handleResetPreviewData = async () => {
-    if (!confirm("Reset local preview properties, reels, and settings back to defaults?")) return;
+    if (
+      !confirm(
+        "Reset local preview properties, reels, testimonials, and settings back to defaults?"
+      )
+    )
+      return;
     previewStore.reset();
     await refreshData();
   };
@@ -204,9 +314,14 @@ export function AdminDashboardClient({
   const deleteProperty = async (id: string) => {
     if (!confirm("Delete this property permanently?")) return;
     setBusyId(id);
+    setActionError(null);
     try {
       await firebaseRepo.deleteProperty(id);
-      await refreshData();
+      await loadStorageUsage();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete property."
+      );
     } finally {
       setBusyId(null);
     }
@@ -214,9 +329,15 @@ export function AdminDashboardClient({
 
   const togglePropertyPublished = async (p: Property) => {
     setBusyId(p.id);
+    setActionError(null);
     try {
       await firebaseRepo.setPropertyPublished(p.id, !p.is_published);
-      await refreshData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update property visibility."
+      );
     } finally {
       setBusyId(null);
     }
@@ -224,9 +345,14 @@ export function AdminDashboardClient({
 
   const handleSeedDatabase = async () => {
     setSeeding(true);
+    setActionError(null);
     try {
       await firebaseRepo.seedInitialData();
       await refreshData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to seed starter listings."
+      );
     } finally {
       setSeeding(false);
     }
@@ -235,9 +361,46 @@ export function AdminDashboardClient({
   const deleteReel = async (id: string) => {
     if (!confirm("Delete this reel?")) return;
     setBusyId(id);
+    setActionError(null);
     try {
       await firebaseRepo.deleteReel(id);
-      await refreshData();
+      await loadStorageUsage();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete reel."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleTestimonialPublished = async (t: Testimonial) => {
+    setBusyId(t.id);
+    setActionError(null);
+    try {
+      await firebaseRepo.setTestimonialPublished(t.id, !t.is_published);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update testimonial visibility."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteTestimonial = async (id: string) => {
+    if (!confirm("Delete this testimonial permanently?")) return;
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await firebaseRepo.deleteTestimonial(id);
+      await loadStorageUsage();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete testimonial."
+      );
     } finally {
       setBusyId(null);
     }
@@ -249,9 +412,14 @@ export function AdminDashboardClient({
     internal_notes: string
   ) => {
     setBusyId(id);
+    setActionError(null);
     try {
       await firebaseRepo.updateEnquiry(id, status, internal_notes);
-      await refreshData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to update enquiry."
+      );
+      throw err;
     } finally {
       setBusyId(null);
     }
@@ -260,9 +428,13 @@ export function AdminDashboardClient({
   const deleteEnquiry = async (id: string) => {
     if (!confirm("Delete this enquiry?")) return;
     setBusyId(id);
+    setActionError(null);
     try {
       await firebaseRepo.deleteEnquiry(id);
-      await refreshData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete enquiry."
+      );
     } finally {
       setBusyId(null);
     }
@@ -276,9 +448,13 @@ export function AdminDashboardClient({
     )
       return;
     setBusyId("all-enquiries");
+    setActionError(null);
     try {
       await firebaseRepo.deleteAllEnquiries();
-      await refreshData();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete all enquiries."
+      );
     } finally {
       setBusyId(null);
     }
@@ -290,7 +466,11 @@ export function AdminDashboardClient({
       [
         `#${i + 1} | ${e.created_at} | Status: ${e.status}`,
         `Name: ${e.name} | Phone: ${e.phone}${e.email ? ` | Email: ${e.email}` : ""}`,
-        `Property: ${e.property_title || "-"} | Type: ${e.interested_property_type || "-"} | Location: ${e.preferred_location || "-"} | Budget: ${e.budget_range || "-"}`,
+        `Property: ${e.property_title || "-"} | Type: ${
+          e.interested_property_type || "-"
+        } | Location: ${e.preferred_location || "-"} | Budget: ${
+          e.budget_range || "-"
+        }`,
         `Message: ${e.message || "-"}`,
         e.internal_notes ? `Internal Notes: ${e.internal_notes}` : null,
         "------------------------------------------------------------------------",
@@ -299,7 +479,10 @@ export function AdminDashboardClient({
         .join("\n")
     );
     const header = `V.V PROPERTIES — ENQUIRIES EXPORT (${enquiries.length} records)\nExported: ${new Date().toISOString()}\n========================================================================\n\n`;
-    downloadTextFile(`vv-properties-enquiries-${dateStamp}.txt`, header + lines.join("\n"));
+    downloadTextFile(
+      `vv-properties-enquiries-${dateStamp}.txt`,
+      header + lines.join("\n")
+    );
   };
 
   const exportEnquiriesCsv = () => {
@@ -345,76 +528,94 @@ export function AdminDashboardClient({
     );
   };
 
+  const applyBannerUpdate = (
+    updater: (banners: HeroBannerItem[]) => HeroBannerItem[]
+  ) => {
+    setSettings((prev) => {
+      const nextBanners = updater(deriveHeroBanners(prev))
+        .slice(0, 7)
+        .map((b, idx) => ({ ...b, display_order: idx }));
+      const activeUrls = nextBanners
+        .filter((b) => b.is_active && b.image_url.trim())
+        .map((b) => b.image_url.trim());
+      return {
+        ...prev,
+        hero_banners: nextBanners,
+        hero_images:
+          activeUrls.length > 0
+            ? activeUrls
+            : nextBanners.map((b) => b.image_url).filter(Boolean),
+      };
+    });
+  };
+
+  const currentHeroBanners = deriveHeroBanners(settings);
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
     setSettingsStatus(null);
+    setActionError(null);
     try {
       await firebaseRepo.saveSettings(settings);
+      settingsDirtyRef.current = false;
       setSettingsStatus(
         mode === "live"
           ? "Settings saved to Firebase Firestore and synced live."
           : "Settings saved in Preview Mode and synced to your live frontend."
       );
+      await loadStorageUsage();
     } catch (err) {
-      setSettingsStatus(
-        err instanceof Error ? err.message : "Failed to save settings."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Failed to save settings.";
+      setSettingsStatus(msg);
+      setActionError(msg);
     } finally {
       setSavingSettings(false);
     }
   };
 
   const handleLogoUpload = async (file: File) => {
+    setActionError(null);
     try {
       const uploaded = await uploadMediaAsset(file, "brand-assets");
       setSettings((prev) => ({ ...prev, logo_url: uploaded.url }));
       await loadStorageUsage();
     } catch (err) {
-      setSettingsStatus(
-        err instanceof Error ? err.message : "Logo upload failed."
-      );
+      const msg = err instanceof Error ? err.message : "Logo upload failed.";
+      setSettingsStatus(msg);
+      setActionError(msg);
     }
   };
 
-  const HERO_DEFAULTS = [
-    "/images/hero-villa.jpg",
-    "/images/villa-duplex.jpg",
-    "/images/intro-courtyard.jpg",
-    "/images/independent-house.jpg",
-    "/images/plot-layout.jpg",
-    "/images/commercial-hub.jpg",
-    "/images/cta-twilight.jpg",
-  ];
-
-  const currentHeroSlides =
-    settings.hero_images && settings.hero_images.length > 0
-      ? settings.hero_images.slice(0, 7)
-      : HERO_DEFAULTS;
-
   const handleHeroImageUpload = async (index: number, file: File) => {
     setUploadingSlideIdx(index);
+    setSlideUploadProgress(0);
     setSettingsStatus(null);
+    setActionError(null);
     try {
-      const uploaded = await uploadMediaAsset(file, "brand-assets");
-      setSettings((prev) => {
-        const base =
-          prev.hero_images && prev.hero_images.length > 0
-            ? [...prev.hero_images]
-            : [...HERO_DEFAULTS];
-        base[index] = uploaded.url;
-        return { ...prev, hero_images: base.slice(0, 7) };
-      });
+      const uploaded = await uploadMediaAsset(file, "banners", (pct) =>
+        setSlideUploadProgress(pct)
+      );
+      applyBannerUpdate((banners) =>
+        banners.map((b, i) =>
+          i === index ? { ...b, image_url: uploaded.url } : b
+        )
+      );
       await loadStorageUsage();
       setSettingsStatus(
-        `Uploaded "${file.name}" into Firebase and assigned to Slide #${index + 1}. Click "Save Hero Carousel" to publish.`
+        `Uploaded "${file.name}" into Firebase and assigned to Slide #${
+          index + 1
+        }. Click "Save Hero Carousel" to publish.`
       );
     } catch (err) {
-      setSettingsStatus(
-        err instanceof Error ? err.message : "Hero image upload failed."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Hero image upload failed.";
+      setSettingsStatus(msg);
+      setActionError(msg);
     } finally {
       setUploadingSlideIdx(null);
+      setSlideUploadProgress(0);
     }
   };
 
@@ -422,60 +623,73 @@ export function AdminDashboardClient({
     if (!files || files.length === 0) return;
 
     setUploadingSlideIdx("bulk");
+    setSlideUploadProgress(0);
     setSettingsStatus(null);
+    setActionError(null);
     try {
       const toUpload = Array.from(files);
       const uploadedUrls: string[] = [];
-      for (const file of toUpload) {
-        const uploaded = await uploadMediaAsset(file, "brand-assets");
+      for (let i = 0; i < toUpload.length; i++) {
+        const file = toUpload[i];
+        const uploaded = await uploadMediaAsset(file, "banners", (pct) => {
+          const overall = Math.round(((i + pct / 100) / toUpload.length) * 100);
+          setSlideUploadProgress(overall);
+        });
         uploadedUrls.push(uploaded.url);
       }
 
       let addedCount = 0;
-      setSettings((prev) => {
-        const base =
-          prev.hero_images && prev.hero_images.length > 0
-            ? [...prev.hero_images]
-            : [...HERO_DEFAULTS];
-        const next = [...base];
+      applyBannerUpdate((banners) => {
+        const next = [...banners];
         for (const url of uploadedUrls) {
           if (next.length < 7) {
-            next.push(url);
+            next.push({
+              id: `banner-${Date.now()}-${next.length}`,
+              image_url: url,
+              caption: "",
+              is_active: true,
+              display_order: next.length,
+            });
             addedCount++;
           }
         }
-        return { ...prev, hero_images: next.slice(0, 7) };
+        return next;
       });
 
       await loadStorageUsage();
       setSettingsStatus(
         addedCount > 0
           ? `Uploaded ${uploadedUrls.length} photo(s) to Firebase and added ${addedCount} to the carousel. Click "Save Hero Carousel" to apply.`
-          : `Uploaded ${uploadedUrls.length} photo(s) to Firebase Media Library below. Use "Use in Carousel" or remove a slide if all 7 slots are full.`
+          : `Uploaded ${uploadedUrls.length} photo(s) to Firebase Media Library below. Remove a slide if all 7 slots are full.`
       );
     } catch (err) {
-      setSettingsStatus(
-        err instanceof Error ? err.message : "Hero image upload failed."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Hero image upload failed.";
+      setSettingsStatus(msg);
+      setActionError(msg);
     } finally {
       setUploadingSlideIdx(null);
+      setSlideUploadProgress(0);
     }
   };
 
   const appendMediaToHero = (url: string) => {
-    if (currentHeroSlides.length >= 7) {
+    if (currentHeroBanners.length >= 7) {
       setSettingsStatus(
         "Hero carousel has 7 slides (max). Remove a slide first before adding another."
       );
       return;
     }
-    setSettings((prev) => {
-      const base =
-        prev.hero_images && prev.hero_images.length > 0
-          ? [...prev.hero_images]
-          : [...HERO_DEFAULTS];
-      return { ...prev, hero_images: [...base, url].slice(0, 7) };
-    });
+    applyBannerUpdate((banners) => [
+      ...banners,
+      {
+        id: `banner-${Date.now()}`,
+        image_url: url,
+        caption: "",
+        is_active: true,
+        display_order: banners.length,
+      },
+    ]);
     setSettingsStatus(
       'Added photo to Hero Carousel. Click "Save Hero Carousel" to publish.'
     );
@@ -489,61 +703,75 @@ export function AdminDashboardClient({
     )
       return;
     setBusyId(item.id);
+    setActionError(null);
     try {
       await deleteMediaLibraryItem(item.id);
       await loadStorageUsage();
       setSettingsStatus(`Deleted "${item.fileName}" from Firebase storage.`);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete media item."
+      );
     } finally {
       setBusyId(null);
     }
   };
 
   const updateHeroImageUrl = (index: number, url: string) => {
-    setSettings((prev) => {
-      const base =
-        prev.hero_images && prev.hero_images.length > 0
-          ? [...prev.hero_images]
-          : [...HERO_DEFAULTS];
-      base[index] = url;
-      return { ...prev, hero_images: base.slice(0, 7) };
-    });
+    applyBannerUpdate((banners) =>
+      banners.map((b, i) => (i === index ? { ...b, image_url: url } : b))
+    );
+  };
+
+  const toggleHeroSlideActive = (index: number) => {
+    const activeCount = currentHeroBanners.filter((b) => b.is_active).length;
+    const target = currentHeroBanners[index];
+    if (target?.is_active && activeCount <= 1) {
+      setSettingsStatus("At least 1 hero slide must remain active.");
+      return;
+    }
+    applyBannerUpdate((banners) =>
+      banners.map((b, i) =>
+        i === index ? { ...b, is_active: !b.is_active } : b
+      )
+    );
   };
 
   const moveHeroSlide = (index: number, direction: -1 | 1) => {
     const target = index + direction;
-    setSettings((prev) => {
-      const base =
-        prev.hero_images && prev.hero_images.length > 0
-          ? [...prev.hero_images]
-          : [...HERO_DEFAULTS];
-      if (target < 0 || target >= base.length) return prev;
-      const [item] = base.splice(index, 1);
-      base.splice(target, 0, item);
-      return { ...prev, hero_images: base };
+    applyBannerUpdate((banners) => {
+      if (target < 0 || target >= banners.length) return banners;
+      const copy = [...banners];
+      const [item] = copy.splice(index, 1);
+      copy.splice(target, 0, item);
+      return copy;
     });
   };
 
   const addHeroSlide = () => {
-    setSettings((prev) => {
-      const base =
-        prev.hero_images && prev.hero_images.length > 0
-          ? [...prev.hero_images]
-          : [...HERO_DEFAULTS];
-      if (base.length >= 7) return prev;
-      base.push(HERO_DEFAULTS[base.length % HERO_DEFAULTS.length]);
-      return { ...prev, hero_images: base };
+    applyBannerUpdate((banners) => {
+      if (banners.length >= 7) return banners;
+      return [
+        ...banners,
+        {
+          id: `banner-${Date.now()}`,
+          image_url: HERO_DEFAULTS[banners.length % HERO_DEFAULTS.length],
+          caption: "",
+          is_active: true,
+          display_order: banners.length,
+        },
+      ];
     });
   };
 
   const removeHeroSlide = (index: number) => {
-    setSettings((prev) => {
-      const base =
-        prev.hero_images && prev.hero_images.length > 0
-          ? [...prev.hero_images]
-          : [...HERO_DEFAULTS];
-      if (base.length <= 1) return prev;
-      base.splice(index, 1);
-      return { ...prev, hero_images: base };
+    applyBannerUpdate((banners) => {
+      if (banners.length <= 1) return banners;
+      const next = banners.filter((_, i) => i !== index);
+      if (!next.some((b) => b.is_active) && next.length > 0) {
+        next[0] = { ...next[0], is_active: true };
+      }
+      return next;
     });
   };
 
@@ -558,11 +786,16 @@ export function AdminDashboardClient({
     newEnquiries: enquiries.filter((e) => e.status === "New").length,
   };
 
-  const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
+  const navItems: {
+    id: AdminTab;
+    label: string;
+    icon: typeof LayoutDashboard;
+  }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "hero", label: "Hero Carousel", icon: Images },
     { id: "properties", label: "Properties", icon: Building2 },
     { id: "reels", label: "Reels & Tours", icon: Film },
+    { id: "testimonials", label: "Testimonials", icon: Star },
     { id: "enquiries", label: "Enquiries", icon: MessageSquare },
     { id: "logs", label: "Logs", icon: FileText },
     { id: "settings", label: "Settings", icon: Settings },
@@ -580,6 +813,7 @@ export function AdminDashboardClient({
                 alt="V.V Properties"
                 width={36}
                 height={36}
+                unoptimized={shouldBypassImageOptimizer(settings.logo_url)}
                 className="h-full w-full object-contain"
               />
             </div>
@@ -661,6 +895,23 @@ export function AdminDashboardClient({
 
       {/* Main Content */}
       <div className="flex-1 p-5 sm:p-8 lg:p-10 max-w-7xl">
+        {actionError && (
+          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+              className="text-red-500 hover:text-red-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {permissionDenied && mode === "live" && (
           <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -669,10 +920,10 @@ export function AdminDashboardClient({
               </p>
               <p className="mt-0.5 text-xs text-amber-900">
                 You are signed in as <strong>{adminEmail}</strong>, but Cloud
-                Firestore is still using Production mode&apos;s locked default
-                rules. Paste <code>admin-portal/backend/firestore.rules</code>{" "}
-                into Firebase Console → Firestore Database → Rules and click{" "}
-                <strong>Publish</strong>, then retry sync.
+                Firestore denied access to one or more admin collections. Verify
+                your admin record in Settings, then publish{" "}
+                <code>admin-portal/backend/firestore.rules</code> in Firebase
+                Console → Firestore Database → Rules and retry sync.
               </p>
             </div>
             <button
@@ -694,8 +945,8 @@ export function AdminDashboardClient({
                   Dashboard Overview
                 </h1>
                 <p className="text-sm text-[#737373]">
-                  Manage live listings, reels, customer enquiries, and business
-                  settings.
+                  Manage live listings, reels, testimonials, customer enquiries,
+                  and business settings.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -755,7 +1006,9 @@ export function AdminDashboardClient({
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-1.5 text-xs font-medium text-[#111111] hover:border-[#38BDF8] transition-colors disabled:opacity-50"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 ${refreshingStorage ? "animate-spin" : ""}`}
+                      className={`h-3.5 w-3.5 ${
+                        refreshingStorage ? "animate-spin" : ""
+                      }`}
                     />
                     <span>Recalculate</span>
                   </button>
@@ -952,7 +1205,7 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           disabled={busyId === p.id}
-                          onClick={() => togglePropertyPublished(p)}
+                          onClick={() => void togglePropertyPublished(p)}
                           title={
                             p.is_published
                               ? "Unpublish from public site"
@@ -988,7 +1241,7 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           disabled={busyId === p.id}
-                          onClick={() => deleteProperty(p.id)}
+                          onClick={() => void deleteProperty(p.id)}
                           aria-label={`Delete ${p.title}`}
                           className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
                         >
@@ -1070,7 +1323,7 @@ export function AdminDashboardClient({
                     <button
                       type="button"
                       disabled={busyId === r.id}
-                      onClick={() => deleteReel(r.id)}
+                      onClick={() => void deleteReel(r.id)}
                       className="rounded-xl border border-red-200 text-red-600 px-3 py-2 text-xs font-medium hover:bg-red-50"
                     >
                       Delete
@@ -1078,6 +1331,144 @@ export function AdminDashboardClient({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* TESTIMONIALS */}
+        {tab === "testimonials" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-semibold">
+                  Client Testimonials
+                </h1>
+                <p className="text-sm text-[#737373]">
+                  Create, edit, publish, or hide client reviews synced directly
+                  with the homepage carousel.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTestimonial(null)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] text-[#090D12] px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] hover:text-white transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Testimonial</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {testimonials.map((t) => {
+                const initial = t.author_name.trim().charAt(0).toUpperCase();
+                return (
+                  <div
+                    key={t.id}
+                    className="rounded-2xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5 text-[#F2B705]">
+                          {Array.from({ length: t.rating }).map((_, idx) => (
+                            <Star key={idx} className="h-3.5 w-3.5 fill-current" />
+                          ))}
+                        </div>
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-[11px] font-medium border",
+                            t.is_published
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          )}
+                        >
+                          {t.is_published ? "Published" : "Hidden"}
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-[#111111] leading-relaxed line-clamp-4">
+                        &ldquo;{t.quote}&rdquo;
+                      </p>
+
+                      <div className="flex items-center gap-3 pt-2 border-t border-[#E2E8F0]">
+                        {t.avatar_url ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={t.avatar_url}
+                            alt={t.author_name}
+                            className="h-10 w-10 rounded-full object-cover border border-[#E2E8F0] shrink-0"
+                          />
+                        ) : (
+                          <span className="h-10 w-10 rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-sm flex items-center justify-center shrink-0">
+                            {initial || "C"}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#111111] truncate">
+                            {t.author_name}
+                          </p>
+                          <p className="text-xs text-[#737373] truncate">
+                            {[t.author_role, t.location]
+                              .filter(Boolean)
+                              .join(" · ")}{" "}
+                            · #{t.display_order}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]">
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
+                        onClick={() => void toggleTestimonialPublished(t)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                          t.is_published
+                            ? "border-amber-200 text-amber-700 hover:bg-amber-50"
+                            : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                        )}
+                      >
+                        {t.is_published ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" />
+                            <span>Hide</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Publish</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTestimonial(t)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium hover:border-[#38BDF8]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === t.id}
+                        onClick={() => void deleteTestimonial(t.id)}
+                        aria-label={`Delete testimonial by ${t.author_name}`}
+                        className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {testimonials.length === 0 && (
+                <div className="col-span-full rounded-2xl bg-white border border-[#E2E8F0] p-10 text-center text-sm text-[#737373]">
+                  No custom testimonials in Firestore yet. Click &ldquo;Add
+                  Testimonial&rdquo; to publish a client review on the homepage
+                  alongside verified Google reviews.
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1091,8 +1482,8 @@ export function AdminDashboardClient({
                   Enquiry Management
                 </h1>
                 <p className="text-sm text-[#737373]">
-                  Track leads, update statuses, export records, or clear old
-                  enquiries.
+                  Track leads, update statuses, dispatch via WhatsApp, export
+                  records, or clear old enquiries.
                 </p>
               </div>
 
@@ -1117,8 +1508,10 @@ export function AdminDashboardClient({
                 </button>
                 <button
                   type="button"
-                  onClick={deleteAllEnquiries}
-                  disabled={enquiries.length === 0 || busyId === "all-enquiries"}
+                  onClick={() => void deleteAllEnquiries()}
+                  disabled={
+                    enquiries.length === 0 || busyId === "all-enquiries"
+                  }
                   className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1130,7 +1523,7 @@ export function AdminDashboardClient({
             <div className="space-y-4">
               {enquiries.map((enq) => (
                 <EnquiryRow
-                  key={enq.id}
+                  key={`${enq.id}-${enq.updated_at}`}
                   enquiry={enq}
                   busy={busyId === enq.id}
                   onUpdate={updateEnquiry}
@@ -1153,6 +1546,7 @@ export function AdminDashboardClient({
         {tab === "settings" && (
           <AdminSettingsTab
             adminEmail={adminEmail}
+            adminRole={adminRole}
             settings={settings}
             setSettings={setSettings}
             savingSettings={savingSettings}
@@ -1171,8 +1565,8 @@ export function AdminDashboardClient({
                   Hero Section Carousel
                 </h1>
                 <p className="text-sm text-[#737373]">
-                  Configure up to 7 homepage hero images, slide order, and
-                  delay between transitions.
+                  Configure up to 7 homepage hero images, active/hidden status,
+                  slide order, and delay between transitions.
                 </p>
               </div>
 
@@ -1183,11 +1577,16 @@ export function AdminDashboardClient({
                   ) : (
                     <Upload className="h-4 w-4 text-[#0284C7]" />
                   )}
-                  <span>Upload Photos to Firebase</span>
+                  <span>
+                    {uploadingSlideIdx === "bulk"
+                      ? `Uploading (${slideUploadProgress}%)...`
+                      : "Upload Photos to Firebase"}
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
                     multiple
+                    disabled={uploadingSlideIdx !== null}
                     className="hidden"
                     onChange={(e) => {
                       void handleBulkHeroUpload(e.target.files);
@@ -1199,11 +1598,11 @@ export function AdminDashboardClient({
                 <button
                   type="button"
                   onClick={addHeroSlide}
-                  disabled={currentHeroSlides.length >= 7}
+                  disabled={currentHeroBanners.length >= 7}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-5 py-2.5 text-sm font-medium hover:bg-[#0284C7] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Add Slide ({currentHeroSlides.length}/7)</span>
+                  <span>Add Slide ({currentHeroBanners.length}/7)</span>
                 </button>
               </div>
             </div>
@@ -1235,7 +1634,7 @@ export function AdminDashboardClient({
                     type="number"
                     min={1}
                     max={30}
-                    step={0.5}
+                    step={0.1}
                     value={Number(
                       ((settings.hero_slide_delay_ms ?? 4800) / 1000).toFixed(1)
                     )}
@@ -1252,22 +1651,58 @@ export function AdminDashboardClient({
                     }}
                     className="w-24 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-sm font-semibold text-[#111111]"
                   />
-                  <span className="text-xs font-medium text-[#737373]">sec</span>
+                  <span className="text-xs font-medium text-[#737373]">
+                    sec
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Slides Grid (1..7) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {currentHeroSlides.map((val, idx) => (
+              {currentHeroBanners.map((banner, idx) => (
                 <div
-                  key={idx}
-                  className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3 shadow-xs"
+                  key={banner.id || idx}
+                  className={cn(
+                    "rounded-2xl border bg-white p-4 space-y-3 shadow-xs transition-opacity",
+                    banner.is_active
+                      ? "border-[#E2E8F0]"
+                      : "border-amber-200 opacity-75"
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center rounded-full bg-[#090D12] text-white px-2.5 py-0.5 text-[11px] font-semibold">
-                      #{idx + 1}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center rounded-full bg-[#090D12] text-white px-2.5 py-0.5 text-[11px] font-semibold">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleHeroSlideActive(idx)}
+                        title={
+                          banner.is_active
+                            ? "Hide slide from homepage"
+                            : "Show slide on homepage"
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border",
+                          banner.is_active
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        )}
+                      >
+                        {banner.is_active ? (
+                          <>
+                            <Eye className="h-3 w-3" />
+                            <span>Active</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3 w-3" />
+                            <span>Inactive</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
 
                     <div className="flex items-center gap-1">
                       <button
@@ -1283,7 +1718,7 @@ export function AdminDashboardClient({
                       <button
                         type="button"
                         onClick={() => moveHeroSlide(idx, 1)}
-                        disabled={idx === currentHeroSlides.length - 1}
+                        disabled={idx === currentHeroBanners.length - 1}
                         aria-label={`Move slide ${idx + 1} later`}
                         title="Move Later"
                         className="h-7 w-7 rounded-lg border border-[#E2E8F0] bg-white flex items-center justify-center text-[#111111] hover:border-[#38BDF8] disabled:opacity-35"
@@ -1293,7 +1728,7 @@ export function AdminDashboardClient({
                       <button
                         type="button"
                         onClick={() => removeHeroSlide(idx)}
-                        disabled={currentHeroSlides.length <= 1}
+                        disabled={currentHeroBanners.length <= 1}
                         aria-label={`Remove slide ${idx + 1}`}
                         title="Remove Slide"
                         className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 disabled:opacity-35"
@@ -1304,10 +1739,10 @@ export function AdminDashboardClient({
                   </div>
 
                   <div className="relative h-32 w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F4F7FA]">
-                    {val ? (
+                    {banner.image_url ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
-                        src={val}
+                        src={banner.image_url}
                         alt={`Hero slide ${idx + 1}`}
                         className="h-full w-full object-cover"
                       />
@@ -1319,7 +1754,7 @@ export function AdminDashboardClient({
                     {uploadingSlideIdx === idx && (
                       <div className="absolute inset-0 bg-[#090D12]/60 flex items-center justify-center text-white text-xs gap-1.5">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Uploading...</span>
+                        <span>Uploading ({slideUploadProgress}%)...</span>
                       </div>
                     )}
                   </div>
@@ -1331,6 +1766,7 @@ export function AdminDashboardClient({
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingSlideIdx !== null}
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -1345,7 +1781,7 @@ export function AdminDashboardClient({
                   </div>
 
                   <input
-                    value={val}
+                    value={banner.image_url}
                     onChange={(e) => updateHeroImageUrl(idx, e.target.value)}
                     placeholder="/images/hero-villa.jpg or https://..."
                     className="w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-2 text-xs"
@@ -1357,8 +1793,8 @@ export function AdminDashboardClient({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 type="submit"
-                disabled={savingSettings}
-                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-3 text-sm font-medium transition-colors"
+                disabled={savingSettings || uploadingSlideIdx !== null}
+                className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-7 py-3 text-sm font-medium transition-colors disabled:opacity-50"
               >
                 {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Save Hero Carousel</span>
@@ -1384,7 +1820,9 @@ export function AdminDashboardClient({
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] px-3.5 py-1.5 text-xs font-medium hover:border-[#38BDF8]"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${refreshingStorage ? "animate-spin" : ""}`}
+                    className={`h-3.5 w-3.5 ${
+                      refreshingStorage ? "animate-spin" : ""
+                    }`}
                   />
                   <span>Refresh Library</span>
                 </button>
@@ -1417,7 +1855,7 @@ export function AdminDashboardClient({
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-0.5">
-                        {currentHeroSlides.length < 7 ? (
+                        {currentHeroBanners.length < 7 ? (
                           <button
                             type="button"
                             onClick={() => appendMediaToHero(item.url)}
@@ -1434,7 +1872,7 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           disabled={busyId === item.id}
-                          onClick={() => handleDeleteMediaItem(item)}
+                          onClick={() => void handleDeleteMediaItem(item)}
                           title="Delete photo from Firebase"
                           className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 shrink-0"
                         >
@@ -1457,7 +1895,7 @@ export function AdminDashboardClient({
           onClose={() => setEditingProperty(undefined)}
           onSaved={async () => {
             setEditingProperty(undefined);
-            await refreshData();
+            await loadStorageUsage();
           }}
         />
       )}
@@ -1468,7 +1906,18 @@ export function AdminDashboardClient({
           onClose={() => setEditingReel(undefined)}
           onSaved={async () => {
             setEditingReel(undefined);
-            await refreshData();
+            await loadStorageUsage();
+          }}
+        />
+      )}
+
+      {editingTestimonial !== undefined && (
+        <TestimonialEditorModal
+          testimonial={editingTestimonial}
+          onClose={() => setEditingTestimonial(undefined)}
+          onSaved={async () => {
+            setEditingTestimonial(undefined);
+            await loadStorageUsage();
           }}
         />
       )}
@@ -1484,11 +1933,33 @@ function EnquiryRow({
 }: {
   enquiry: Enquiry;
   busy: boolean;
-  onUpdate: (id: string, status: EnquiryStatus, notes: string) => void;
-  onDelete: (id: string) => void;
+  onUpdate: (
+    id: string,
+    status: EnquiryStatus,
+    notes: string
+  ) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }) {
   const [status, setStatus] = useState<EnquiryStatus>(enquiry.status);
   const [notes, setNotes] = useState(enquiry.internal_notes ?? "");
+  const [savedFlag, setSavedFlag] = useState(false);
+
+  const waReplyUrl = buildWhatsAppUrl(
+    enquiry.phone,
+    `Hello ${enquiry.name}, thank you for contacting V.V Properties${
+      enquiry.property_title ? ` regarding "${enquiry.property_title}"` : ""
+    }. How may our Coimbatore team assist you further?`
+  );
+
+  const handleSave = async () => {
+    setSavedFlag(false);
+    try {
+      await onUpdate(enquiry.id, status, notes);
+      setSavedFlag(true);
+    } catch {
+      // Error surfaced in parent banner
+    }
+  };
 
   return (
     <div className="rounded-2xl bg-white border border-[#E2E8F0] p-5 space-y-3">
@@ -1517,10 +1988,25 @@ function EnquiryRow({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {waReplyUrl && (
+            <a
+              href={waReplyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Reply on WhatsApp"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#1FA855] text-white px-3 py-1.5 text-xs font-medium hover:opacity-95 transition-opacity"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>WhatsApp</span>
+            </a>
+          )}
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value as EnquiryStatus)}
+            onChange={(e) => {
+              setSavedFlag(false);
+              setStatus(e.target.value as EnquiryStatus);
+            }}
             className="rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3 py-1.5 text-xs font-medium"
           >
             {ENQUIRY_STATUSES.map((s) => (
@@ -1532,16 +2018,17 @@ function EnquiryRow({
           <button
             type="button"
             disabled={busy}
-            onClick={() => onUpdate(enquiry.id, status, notes)}
-            className="rounded-xl bg-[#090D12] text-white px-3.5 py-1.5 text-xs font-medium hover:bg-[#0284C7]"
+            onClick={() => void handleSave()}
+            className="rounded-xl bg-[#090D12] text-white px-3.5 py-1.5 text-xs font-medium hover:bg-[#0284C7] disabled:opacity-50"
           >
-            Save
+            {savedFlag ? "Saved" : "Save"}
           </button>
           <button
             type="button"
             disabled={busy}
-            onClick={() => onDelete(enquiry.id)}
-            className="rounded-xl border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
+            onClick={() => void onDelete(enquiry.id)}
+            aria-label={`Delete enquiry from ${enquiry.name}`}
+            className="rounded-xl border border-red-200 text-red-600 p-1.5 hover:bg-red-50 disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -1556,7 +2043,10 @@ function EnquiryRow({
 
       <input
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={(e) => {
+          setSavedFlag(false);
+          setNotes(e.target.value);
+        }}
         placeholder="Add internal team follow-up notes..."
         className="w-full rounded-xl border border-[#E2E8F0] px-3.5 py-2 text-xs text-[#111111]"
       />

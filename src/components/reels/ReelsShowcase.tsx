@@ -18,6 +18,7 @@ import {
   useLiveSettings,
 } from "@/components/providers/LiveDataProvider";
 import { cn } from "@/lib/utils/format";
+import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 import { ReelPlayerModal } from "./ReelPlayerModal";
 
 interface ReelsShowcaseProps {
@@ -404,6 +405,7 @@ function ReelCard({
         src={reel.thumbnail_url}
         alt={reel.title}
         fill
+        unoptimized={shouldBypassImageOptimizer(reel.thumbnail_url)}
         sizes="(max-width: 768px) 80vw, 340px"
         className="object-cover transition-transform duration-700 group-hover:scale-105"
       />

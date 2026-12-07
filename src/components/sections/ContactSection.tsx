@@ -178,7 +178,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
             className="rounded-[28px] bg-white border border-[#E2E8F0] p-6 sm:p-8 lg:p-10 shadow-[0_12px_40px_rgba(9,13,18,0.04)]"
           >
             <EnquiryForm
-              whatsappNumber={settings.whatsapp_number}
+              whatsappNumber={liveSettings.whatsapp_number}
               sourcePage="/"
             />
           </ScrollReveal>
