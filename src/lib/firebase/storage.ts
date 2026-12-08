@@ -80,7 +80,7 @@ export function extractMediaLibraryId(
 ): string | null {
   if (!url) return null;
   const trimmed = url.trim();
-  const match = trimmed.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})$/);
+  const match = trimmed.match(/^\/api\/media\/([A-Za-z0-9_-]{1,128})(?:\?.*)?$/);
   return match ? match[1] : null;
 }
 

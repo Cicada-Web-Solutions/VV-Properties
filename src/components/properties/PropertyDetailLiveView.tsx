@@ -7,7 +7,6 @@ import {
   Compass,
   MapPin,
   Maximize2,
-  MessageCircle,
   Navigation,
   ShieldCheck,
 } from "lucide-react";
@@ -21,11 +20,7 @@ import {
   useLivePropertyBySlug,
   useLiveSettings,
 } from "@/components/providers/LiveDataProvider";
-import {
-  buildWhatsAppUrl,
-  formatArea,
-  formatPropertyPrice,
-} from "@/lib/utils/format";
+import { formatArea, formatPropertyPrice } from "@/lib/utils/format";
 import type { Property, SiteSettings } from "@/types/database";
 
 export function PropertyDetailLiveView({
@@ -98,11 +93,6 @@ export function PropertyDetailLiveView({
           },
         ]
       : [];
-
-  const whatsappUrl = buildWhatsAppUrl(
-    liveSettings.whatsapp_number,
-    `Hello V.V Properties, I am interested in "${property.title}" (${property.location}). Please share details and site visit options.`
-  );
 
   return (
     <div className="pt-28 sm:pt-36 pb-16">
@@ -318,18 +308,6 @@ export function PropertyDetailLiveView({
                   compact
                   dark
                 />
-
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#1FA855] text-white py-3.5 text-sm font-medium hover:opacity-95 transition-opacity"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>Direct WhatsApp Enquiry</span>
-                  </a>
-                )}
               </div>
             </ScrollReveal>
           </aside>

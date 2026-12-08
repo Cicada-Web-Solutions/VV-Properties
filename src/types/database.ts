@@ -225,9 +225,10 @@ export const ENQUIRY_STATUSES: EnquiryStatus[] = [
 
 export const BUDGET_RANGES = [
   { label: "All Budgets", value: "", min: undefined, max: undefined },
-  { label: "Under ₹25 Lakhs", value: "under-25l", min: 0, max: 2500000 },
-  { label: "₹25L – ₹50 Lakhs", value: "25l-50l", min: 2500000, max: 5000000 },
-  { label: "₹50L – ₹1 Crore", value: "50l-1cr", min: 5000000, max: 10000000 },
-  { label: "₹1 Crore – ₹2.5 Crore", value: "1cr-2.5cr", min: 10000000, max: 25000000 },
-  { label: "Above ₹2.5 Crore", value: "above-2.5cr", min: 25000000, max: undefined },
+  { label: "Less than ₹1 Lakh", value: "under-1l", min: 0, max: 100000 },
+  { label: "₹1 Lakh – ₹3 Lakhs", value: "1l-3l", min: 100000, max: 300000 },
+  { label: "₹3 Lakhs – ₹5 Lakhs", value: "3l-5l", min: 300000, max: 500000 },
+  { label: "₹5 Lakhs – ₹10 Lakhs", value: "5l-10l", min: 500000, max: 1000000 },
+  { label: "₹10 Lakhs – ₹25 Lakhs", value: "10l-25l", min: 1000000, max: 2500000 },
+  { label: "₹25 Lakhs – ₹50 Lakhs", value: "25l-50l", min: 2500000, max: 5000000 },
 ] as const;

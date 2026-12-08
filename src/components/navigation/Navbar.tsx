@@ -235,14 +235,15 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
             </nav>
 
             {/* Right Controls */}
-            <div className="hidden lg:flex items-center gap-4 shrink-0">
+            <div className="hidden lg:flex items-center gap-3 shrink-0">
               {settings.phone && (
                 <a
                   href={`tel:${settings.phone.replace(/\s+/g, "")}`}
-                  className="hidden xl:inline-flex items-center gap-2 text-[14px] font-medium text-[#737373] hover:text-[#111111] transition-colors whitespace-nowrap"
+                  aria-label="Call V.V Properties"
+                  title="Call V.V Properties"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F4F7FA] text-[#0284C7] hover:border-[#38BDF8] hover:bg-[#E0F2FE] transition-colors"
                 >
-                  <Phone className="h-3.5 w-3.5 text-[#0284C7]" />
-                  <span>{settings.phone}</span>
+                  <Phone className="h-4 w-4" />
                 </a>
               )}
 
@@ -341,9 +342,11 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                     {settings.phone && (
                       <a
                         href={`tel:${settings.phone.replace(/\s+/g, "")}`}
-                        className="px-4 text-sm text-[#737373] font-medium"
+                        aria-label="Call V.V Properties"
+                        className="inline-flex items-center gap-2 px-4 text-sm text-[#111111] font-medium"
                       >
-                        Call: {settings.phone}
+                        <Phone className="h-4 w-4 text-[#0284C7]" />
+                        <span>Call Us</span>
                       </a>
                     )}
                     <Link

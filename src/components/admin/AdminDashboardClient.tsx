@@ -53,6 +53,7 @@ import {
   formatStorageBytes,
   SPARK_FIRESTORE_QUOTA_BYTES,
   type MediaLibraryItem,
+  type SiteReferencedMediaItem,
   type StorageUsageStats,
 } from "@/lib/firebase/mediaLibrary";
 import {
@@ -76,6 +77,7 @@ import { ReelEditorModal } from "./ReelEditorModal";
 import { TestimonialEditorModal } from "./TestimonialEditorModal";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminLogsTab } from "./AdminLogsTab";
+import { AdminStorageTab } from "./AdminStorageTab";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
@@ -96,6 +98,7 @@ type AdminTab =
   | "reels"
   | "testimonials"
   | "enquiries"
+  | "storage"
   | "logs"
   | "settings";
 
@@ -148,6 +151,7 @@ export function AdminDashboardClient({
       param === "reels" ||
       param === "testimonials" ||
       param === "enquiries" ||
+      param === "storage" ||
       param === "logs" ||
       param === "settings"
     ) {
@@ -193,6 +197,9 @@ export function AdminDashboardClient({
   const [seeding, setSeeding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mediaItems, setMediaItems] = useState<MediaLibraryItem[]>([]);
+  const [siteMediaItems, setSiteMediaItems] = useState<
+    SiteReferencedMediaItem[]
+  >([]);
   const [storageStats, setStorageStats] = useState<StorageUsageStats>({
     usedBytes: 0,
     quotaBytes: SPARK_FIRESTORE_QUOTA_BYTES,
@@ -200,6 +207,7 @@ export function AdminDashboardClient({
     percentUsed: 0,
     mediaBytes: 0,
     mediaCount: 0,
+    unusedMediaCount: 0,
     dataBytes: 0,
     dataDocCount: 0,
   });
@@ -263,6 +271,7 @@ export function AdminDashboardClient({
     try {
       const res = await fetchMediaAndStorageStats();
       setMediaItems(res.mediaItems);
+      setSiteMediaItems(res.siteMediaItems);
       setStorageStats(res.stats);
     } catch (err) {
       setActionError(
@@ -298,6 +307,7 @@ export function AdminDashboardClient({
       .then((res) => {
         if (!active) return;
         setMediaItems(res.mediaItems);
+        setSiteMediaItems(res.siteMediaItems);
         setStorageStats(res.stats);
       })
       .catch(() => {});
@@ -321,6 +331,7 @@ export function AdminDashboardClient({
       setSettingsState(data.settings);
       setPermissionDenied(Boolean(data.permissionDenied));
       setMediaItems(storageRes.mediaItems);
+      setSiteMediaItems(storageRes.siteMediaItems);
       setStorageStats(storageRes.stats);
     } catch (err) {
       setActionError(
@@ -888,6 +899,7 @@ export function AdminDashboardClient({
     { id: "reels", label: "Reels & Tours", icon: Film },
     { id: "testimonials", label: "Testimonials", icon: Star },
     { id: "enquiries", label: "Enquiries", icon: MessageSquare },
+    { id: "storage", label: "Storage", icon: HardDrive },
     { id: "logs", label: "Logs", icon: FileText },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -947,6 +959,14 @@ export function AdminDashboardClient({
                   {item.id === "enquiries" && stats.newEnquiries > 0 && (
                     <span className="ml-auto rounded-full bg-white text-[#090D12] px-2 py-0.5 text-[11px] font-semibold">
                       {stats.newEnquiries}
+                    </span>
+                  )}
+                  {item.id === "storage" && storageStats.unusedMediaCount > 0 && (
+                    <span
+                      title="Unused uploaded images"
+                      className="ml-auto rounded-full bg-amber-400 text-[#090D12] px-2 py-0.5 text-[11px] font-semibold"
+                    >
+                      {storageStats.unusedMediaCount}
                     </span>
                   )}
                 </button>
@@ -1779,6 +1799,20 @@ export function AdminDashboardClient({
               )}
             </div>
           </div>
+        )}
+
+        {/* STORAGE & MEDIA MANAGER */}
+        {tab === "storage" && (
+          <AdminStorageTab
+            mediaItems={mediaItems}
+            siteMediaItems={siteMediaItems}
+            storageStats={storageStats}
+            refreshingStorage={refreshingStorage}
+            clearingStorage={clearingStorage}
+            onRecalculate={loadStorageUsage}
+            onClearAllStorage={handleClearAllStorage}
+            onDataMutated={refreshData}
+          />
         )}
 
         {/* ACTIVITY LOGS (IN-PAGE 7 DAYS) */}

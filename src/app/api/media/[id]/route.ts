@@ -19,17 +19,6 @@ export async function GET(
     return NextResponse.json({ error: "Media service unavailable" }, { status: 503 });
   }
 
-  const etag = `"vv-media-${id}"`;
-  if (request.headers.get("if-none-match") === etag) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: {
-        ETag: etag,
-        "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
-      },
-    });
-  }
-
   try {
     const { db } = getFirebaseServices();
     if (!db) {
@@ -42,6 +31,27 @@ export async function GET(
     }
 
     const data = snap.data();
+    const versionTag =
+      data.version ||
+      (data.updatedAt &&
+      typeof data.updatedAt === "object" &&
+      "seconds" in data.updatedAt
+        ? (data.updatedAt as { seconds: number }).seconds
+        : null) ||
+      data.sizeBytes ||
+      "1";
+    const etag = `"vv-media-${id}-${versionTag}"`;
+
+    if (request.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": "public, max-age=60, stale-while-revalidate=3600",
+        },
+      });
+    }
+
     const dataUrl = String(data.dataUrl || "");
     const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
     if (!match) {
@@ -62,7 +72,7 @@ export async function GET(
         "Content-Length": String(buffer.byteLength),
         ETag: etag,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=3600",
       },
     });
   } catch (err) {
