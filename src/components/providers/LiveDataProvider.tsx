@@ -20,60 +20,75 @@ import {
   initFirebaseAnalytics,
   isFirebaseConfigured,
 } from "@/lib/firebase/config";
+import { DEFAULT_SITE_COPY } from "@/lib/data/demo-data";
 import { previewStore } from "@/lib/firebase/previewStore";
 import {
+  mapFirestoreBlog,
   mapFirestoreProperty,
   mapFirestoreReel,
   mapFirestoreSettings,
+  mapFirestoreSiteCopy,
   mapFirestoreTestimonial,
 } from "@/lib/firebase/repository";
 import type {
+  BlogPost,
   Property,
   Reel,
+  SiteCopy,
   SiteSettings,
   Testimonial,
 } from "@/types/database";
 
 interface LiveDataContextValue {
   settings: SiteSettings | null;
+  siteCopy: SiteCopy | null;
   properties: Property[] | null;
   reels: Reel[] | null;
   testimonials: Testimonial[] | null;
+  blogs: BlogPost[] | null;
   mode: "live" | "preview";
 }
 
 const LiveDataContext = createContext<LiveDataContextValue>({
   settings: null,
+  siteCopy: null,
   properties: null,
   reels: null,
   testimonials: null,
+  blogs: null,
   mode: isFirebaseConfigured ? "live" : "preview",
 });
 
 export function LiveDataProvider({
   initialSettings,
+  initialCopy,
   children,
 }: {
   initialSettings: SiteSettings;
+  initialCopy?: SiteCopy;
   children: ReactNode;
 }) {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [siteCopy, setSiteCopy] = useState<SiteCopy | null>(null);
   const [hasGlobalSettings, setHasGlobalSettings] = useState(false);
   const [rawProperties, setRawProperties] = useState<Property[] | null>(null);
   const [rawReels, setRawReels] = useState<Reel[] | null>(null);
   const [rawTestimonials, setRawTestimonials] = useState<Testimonial[] | null>(
     null
   );
+  const [rawBlogs, setRawBlogs] = useState<BlogPost[] | null>(null);
 
   useEffect(() => {
     if (!isFirebaseConfigured) {
       const syncFromPreview = () => {
         const snap = previewStore.getSnapshot();
         setSettings(snap.settings);
+        setSiteCopy(snap.siteCopy);
         setHasGlobalSettings(true);
         setRawProperties(snap.properties);
         setRawReels(snap.reels);
         setRawTestimonials(snap.testimonials);
+        setRawBlogs(snap.blogs);
       };
 
       const unsub = previewStore.subscribe(syncFromPreview);
@@ -107,6 +122,17 @@ export function LiveDataProvider({
       (err) => {
         console.warn("[LiveDataProvider] Settings listener error:", err.code);
       }
+    );
+
+    const unsubCopy = onSnapshot(
+      doc(db, "system_settings", "copy"),
+      (snap) => {
+        if (!active) return;
+        if (snap.exists()) {
+          setSiteCopy(mapFirestoreSiteCopy(snap.data()));
+        }
+      },
+      () => {}
     );
 
     // 2. Live Published Properties (Available, Booked, Sold; Drafts excluded)
@@ -233,12 +259,61 @@ export function LiveDataProvider({
       }
     );
 
+    // 5. Live Published Blogs (primary collection + blogs_store fallback)
+    let primaryBlogsCache: BlogPost[] = [];
+    let fallbackBlogsCache: BlogPost[] = [];
+    let hasBlogSignal = false;
+    const emitBlogs = () => {
+      if (!active || !hasBlogSignal) return;
+      const merged = new Map<string, BlogPost>();
+      [...fallbackBlogsCache, ...primaryBlogsCache]
+        .filter((b) => b.is_published && b.id)
+        .forEach((b) => merged.set(b.id, b));
+      setRawBlogs(
+        Array.from(merged.values()).sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      );
+    };
+
+    const unsubBlogs = onSnapshot(
+      query(collection(db, "blogs"), where("is_published", "==", true)),
+      (snap) => {
+        hasBlogSignal = true;
+        primaryBlogsCache = snap.docs.map((d) =>
+          mapFirestoreBlog(d.id, d.data())
+        );
+        emitBlogs();
+      },
+      () => {}
+    );
+
+    const unsubBlogsFallback = onSnapshot(
+      doc(db, "system_settings", "blogs_store"),
+      (snap) => {
+        hasBlogSignal = true;
+        const items =
+          snap.exists() && Array.isArray(snap.data().items)
+            ? (snap.data().items as Array<Record<string, unknown>>)
+            : [];
+        fallbackBlogsCache = items.map((it) =>
+          mapFirestoreBlog(String(it.id || ""), it)
+        );
+        emitBlogs();
+      },
+      () => {}
+    );
+
     return () => {
       active = false;
       unsubSettings();
+      unsubCopy();
       unsubProps();
       unsubReels();
       unsubTestimonials();
+      unsubBlogs();
+      unsubBlogsFallback();
       if (unsubPropsFallback) unsubPropsFallback();
       if (unsubTestimonialsFallback) unsubTestimonialsFallback();
     };
@@ -260,13 +335,22 @@ export function LiveDataProvider({
       ? rawReels
       : null;
 
+  const effectiveBlogs =
+    rawBlogs === null
+      ? null
+      : rawBlogs.length > 0 || hasGlobalSettings
+      ? rawBlogs
+      : null;
+
   return (
     <LiveDataContext.Provider
       value={{
         settings: settings ?? initialSettings,
+        siteCopy: siteCopy ?? initialCopy ?? DEFAULT_SITE_COPY,
         properties: effectiveProperties,
         reels: effectiveReels,
         testimonials: rawTestimonials,
+        blogs: effectiveBlogs,
         mode: isFirebaseConfigured ? "live" : "preview",
       }}
     >
@@ -278,6 +362,19 @@ export function LiveDataProvider({
 export function useLiveSettings(fallback: SiteSettings): SiteSettings {
   const ctx = useContext(LiveDataContext);
   return ctx.settings ?? fallback;
+}
+
+export function useLiveCopy(fallback?: SiteCopy): SiteCopy {
+  const ctx = useContext(LiveDataContext);
+  return ctx.siteCopy ?? fallback ?? DEFAULT_SITE_COPY;
+}
+
+export function useLiveBlogs(fallback: BlogPost[]): BlogPost[] {
+  const ctx = useContext(LiveDataContext);
+  if (ctx.blogs !== null) {
+    return ctx.blogs.filter((b) => b.is_published);
+  }
+  return fallback;
 }
 
 export function useLiveProperties(fallback: Property[]): Property[] {

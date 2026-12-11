@@ -24,7 +24,10 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import { AnimatedCounter } from "@/components/animations/AnimatedCounter";
 import { PropertyCard } from "@/components/properties/PropertyCard";
-import { useLiveProperties } from "@/components/providers/LiveDataProvider";
+import {
+  useLiveCopy,
+  useLiveProperties,
+} from "@/components/providers/LiveDataProvider";
 import { SERVICES_DATA, type ServiceItem } from "@/lib/data/services-data";
 import type { Property } from "@/types/database";
 import { cn } from "@/lib/utils/format";
@@ -85,7 +88,7 @@ const CATEGORIES = [
   {
     title: "Residential Plots",
     subtitle: "Well-planned plotted layouts in growing Coimbatore neighbourhoods.",
-    href: "/projects/plots",
+    href: "/properties?type=Residential+Plot",
     image: "/images/plot-layout.jpg",
     index: "01",
   },
@@ -99,7 +102,7 @@ const CATEGORIES = [
   {
     title: "Villas",
     subtitle: "Contemporary luxury residences with generous indoor-outdoor living.",
-    href: "/projects/villas",
+    href: "/properties?type=Villa",
     image: "/images/villa-duplex.jpg",
     index: "03",
   },
@@ -113,7 +116,7 @@ const CATEGORIES = [
   {
     title: "Farmlands",
     subtitle: "Managed acreage & fertile investment parcels near the Western Ghats.",
-    href: "/projects/farmlands",
+    href: "/properties?type=Farmland",
     image: "/images/farmland-estate.jpg",
     index: "05",
   },
@@ -176,17 +179,19 @@ export function FeaturedPropertiesTicker({
 }
 
 export function IntroSection() {
+  const copy = useLiveCopy();
+
   return (
     <section id="who-we-are" className="py-16 sm:py-24">
       <div className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
           <ScrollReveal>
-            <span className="vv-tag">WHO WE ARE</span>
+            <span className="vv-tag">{copy.intro_tag}</span>
           </ScrollReveal>
           <TextReveal
             as="h2"
-            text={"More Than Property.\nA Place to Begin."}
-            highlightWords={["Begin"]}
+            text={copy.intro_title}
+            highlightWords={["Begin", "Future", "Coimbatore"]}
             className="text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
           />
         </div>
@@ -195,7 +200,7 @@ export function IntroSection() {
           <ImageReveal parallax className="aspect-[4/3] w-full bg-[#F4F7FA]">
             <Image
               src="/images/intro-courtyard.jpg"
-              alt="Architectural courtyard residence in Coimbatore"
+              alt="Architectural courtyard residence built in Coimbatore"
               fill
               sizes="(max-width: 1024px) 100vw, 55vw"
               className="object-cover"
@@ -204,15 +209,10 @@ export function IntroSection() {
 
           <ScrollReveal className="space-y-6">
             <p className="text-[18px] sm:text-[20px] leading-[1.55] text-[#111111] font-normal">
-              V.V Properties helps families, homeowners, and investors discover
-              residential, farmland, and commercial opportunities across
-              Coimbatore, Tamil Nadu.
+              {copy.intro_lead}
             </p>
             <p className="text-[16px] leading-[1.65] text-[#737373]">
-              From turnkey construction, rent &amp; lease, and DTCP/LPA
-              approvals to legal liaison, deed registration, and property
-              management consultancy, our team brings structure and clarity at
-              every step.
+              {copy.intro_body}
             </p>
 
             <div className="grid grid-cols-2 gap-4 pt-2">
@@ -278,6 +278,7 @@ export function IntroSection() {
  */
 export function ServicesSection() {
   const cardsRef = useRef<HTMLDivElement>(null);
+  const copy = useLiveCopy();
 
   useEffect(() => {
     const el = cardsRef.current;
@@ -315,13 +316,13 @@ export function ServicesSection() {
       <div className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-end mb-12">
           <ScrollReveal>
-            <span className="vv-tag">OUR SERVICES</span>
+            <span className="vv-tag">{copy.services_tag}</span>
           </ScrollReveal>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
             <TextReveal
               as="h2"
-              text={"Complete Real Estate\nAdvisory & Execution."}
-              highlightWords={["Execution"]}
+              text={copy.services_title}
+              highlightWords={["Execution", "Development"]}
               className="text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
             />
             <MagneticButton
@@ -474,6 +475,7 @@ export function FeaturedPropertiesSection({
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const liveProperties = useLiveProperties(properties);
+  const copy = useLiveCopy();
 
   const featuredList = liveProperties.filter((p) => p.is_featured);
   const displayProperties = (
@@ -516,11 +518,11 @@ export function FeaturedPropertiesSection({
       <div className="vv-wrap">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
           <div>
-            <span className="vv-tag">FEATURED PROPERTIES</span>
+            <span className="vv-tag">{copy.featured_tag}</span>
             <TextReveal
               as="h2"
-              text="Explore Places Worth Owning."
-              highlightWords={["Owning"]}
+              text={copy.featured_title}
+              highlightWords={["Owning", "Built"]}
               className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
             />
           </div>
@@ -551,6 +553,7 @@ export function FeaturedPropertiesSection({
 
 export function WhyChooseSection() {
   const bandRef = useRef<HTMLDivElement>(null);
+  const copy = useLiveCopy();
 
   useEffect(() => {
     const el = bandRef.current;
@@ -619,16 +622,15 @@ export function WhyChooseSection() {
         <div className="relative z-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
             <div>
-              <span className="vv-tag vv-tag-dark">WHY V.V PROPERTIES</span>
+              <span className="vv-tag vv-tag-dark">{copy.why_tag}</span>
               <TextReveal
                 as="h2"
-                text="Clarity in Every Step."
+                text={copy.why_title}
                 className="mt-4 text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-white"
               />
             </div>
             <p className="text-[15px] sm:text-[16px] text-white/70 max-w-md">
-              A focused, buyer-first approach to discovering plots, homes,
-              farmlands, and commercial real estate in Coimbatore.
+              {copy.why_subtitle}
             </p>
           </div>
 
@@ -685,24 +687,24 @@ export function WhyChooseSection() {
 
 export function CategoriesSection() {
   const [activeIndex, setActiveIndex] = useState(0);
+  const copy = useLiveCopy();
 
   return (
     <section className="py-16 sm:py-24">
       <div className="vv-wrap">
         <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-12">
           <ScrollReveal>
-            <span className="vv-tag">PROPERTY CATEGORIES</span>
+            <span className="vv-tag">{copy.categories_tag}</span>
           </ScrollReveal>
           <TextReveal
             as="h2"
-            text="Opportunities Across Every Format."
-            highlightWords={["Format"]}
+            text={copy.categories_title}
+            highlightWords={["Format", "Build"]}
             className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
           />
           <ScrollReveal delay={0.1}>
             <p className="mt-3 text-[16px] sm:text-[17px] text-[#737373] max-w-xl">
-              Explore residential plots, independent homes, villas, commercial
-              properties, and farmland estates across Coimbatore.
+              {copy.categories_subtitle}
             </p>
           </ScrollReveal>
         </div>
@@ -786,6 +788,8 @@ export function CategoriesSection() {
 }
 
 export function DiscoveryCTASection() {
+  const copy = useLiveCopy();
+
   return (
     <section className="vv-wrap py-12 sm:py-16">
       <ScrollReveal>
@@ -800,37 +804,22 @@ export function DiscoveryCTASection() {
           <div className="absolute inset-0 bg-gradient-to-r from-[#090D12]/92 via-[#090D12]/70 to-[#090D12]/40" />
 
           <div className="relative z-10 px-6 sm:px-12 lg:px-16 py-12 max-w-3xl">
-            <span className="vv-tag vv-tag-dark">READY TO EXPLORE</span>
+            <span className="vv-tag vv-tag-dark">{copy.cta_tag}</span>
             <TextReveal
               as="h2"
-              text="Your Next Chapter Starts Here."
+              text={copy.cta_title}
               className="mt-5 text-[34px] sm:text-[48px] lg:text-[58px] font-medium leading-[1.06] tracking-[-0.025em] text-white"
             />
             <p className="mt-4 text-[16px] sm:text-[18px] text-white/80 max-w-xl">
-              Browse available residential plots, villas, houses, farmlands, and
-              commercial investments curated across Coimbatore.
+              {copy.cta_subtitle}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <MagneticButton
-                href="/projects/plots"
+                href="/properties"
                 variant="sky"
-                showArrowCircle={false}
-              >
-                Explore Plots
-              </MagneticButton>
-              <MagneticButton
-                href="/projects/villas"
-                variant="white-arrow"
                 showArrowCircle
               >
-                Explore Villas
-              </MagneticButton>
-              <MagneticButton
-                href="/projects/farmlands"
-                variant="white-arrow"
-                showArrowCircle
-              >
-                Explore Farmlands
+                {copy.cta_button}
               </MagneticButton>
             </div>
           </div>

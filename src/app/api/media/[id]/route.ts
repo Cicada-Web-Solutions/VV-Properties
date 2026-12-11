@@ -59,7 +59,7 @@ export async function GET(
     }
 
     const mimeType = match[1] || String(data.mimeType || "image/webp");
-    if (!mimeType.startsWith("image/")) {
+    if (!mimeType.startsWith("image/") && !mimeType.startsWith("video/")) {
       return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
     }
 

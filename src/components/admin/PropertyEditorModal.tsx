@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { Loader2, Plus, Star, Trash2, Upload, Video, X } from "lucide-react";
 import {
   AVAILABILITY_STATUSES,
   PRESET_AMENITIES,
@@ -9,12 +9,14 @@ import {
   type AvailabilityStatus,
   type Property,
   type PropertyType,
+  type PropertyVideo,
 } from "@/types/database";
 import { slugify } from "@/lib/utils/format";
 import { firebaseRepo } from "@/lib/firebase/repository";
 import {
   isTemporaryBlobUrl,
   uploadMediaAsset,
+  uploadPropertyVideoAsset,
 } from "@/lib/firebase/storage";
 
 interface PropertyEditorModalProps {
@@ -77,7 +79,9 @@ export function PropertyEditorModal({
     property?.plot_dimensions ?? ""
   );
   const [availabilityStatus, setAvailabilityStatus] =
-    useState<AvailabilityStatus>(property?.availability_status ?? "Available");
+    useState<AvailabilityStatus>(
+      property?.availability_status === "Booked" ? "Booked" : "Available"
+    );
   const [isFeatured, setIsFeatured] = useState(property?.is_featured ?? false);
   const [isPublished, setIsPublished] = useState(
     property?.is_published ?? true
@@ -119,6 +123,13 @@ export function PropertyEditorModal({
 
   const [gallery, setGallery] = useState<GalleryDraft[]>(initialGallery);
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [videos, setVideos] = useState<PropertyVideo[]>(property?.videos ?? []);
+  const [newVideoTitle, setNewVideoTitle] = useState("");
+  const [newVideoUrl, setNewVideoUrl] = useState("");
+  const [newVideoSource, setNewVideoSource] =
+    useState<PropertyVideo["source_type"]>("youtube");
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -281,10 +292,83 @@ export function PropertyEditorModal({
     }
   };
 
+  const detectVideoSource = (
+    rawUrl: string
+  ): PropertyVideo["source_type"] => {
+    const lower = rawUrl.toLowerCase();
+    if (lower.includes("youtube.com") || lower.includes("youtu.be")) {
+      return "youtube";
+    }
+    if (lower.includes("instagram.com")) {
+      return "instagram";
+    }
+    return newVideoSource;
+  };
+
+  const addVideoEntry = () => {
+    const trimmed = newVideoUrl.trim();
+    if (!trimmed) return;
+    if (isTemporaryBlobUrl(trimmed)) {
+      setError("Temporary blob URLs cannot be saved for videos.");
+      return;
+    }
+    setError(null);
+    const sourceType = detectVideoSource(trimmed);
+    setVideos((prev) => [
+      ...prev,
+      {
+        id: `vid-${Date.now()}-${prev.length}`,
+        title: newVideoTitle.trim() || `Property Video ${prev.length + 1}`,
+        url: trimmed,
+        source_type: sourceType,
+        display_order: prev.length,
+      },
+    ]);
+    setNewVideoTitle("");
+    setNewVideoUrl("");
+  };
+
+  const handleUploadVideoFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingVideo(true);
+    setVideoProgress(0);
+    setError(null);
+    try {
+      const uploaded = await uploadPropertyVideoAsset(
+        file,
+        property?.id || "videos",
+        (pct) => setVideoProgress(pct)
+      );
+      setVideos((prev) => [
+        ...prev,
+        {
+          id: `vid-${Date.now()}-${prev.length}`,
+          title:
+            newVideoTitle.trim() ||
+            file.name.replace(/\.[^.]+$/, "") ||
+            `Uploaded Video ${prev.length + 1}`,
+          url: uploaded.url,
+          source_type: "uploaded",
+          display_order: prev.length,
+        },
+      ]);
+      setNewVideoTitle("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Video upload failed.");
+    } finally {
+      setUploadingVideo(false);
+      setVideoProgress(0);
+      e.target.value = "";
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploading || uploadingCover) {
-      setError("Please wait for all image uploads to complete before saving.");
+    if (uploading || uploadingCover || uploadingVideo) {
+      setError("Please wait for all media uploads to complete before saving.");
       return;
     }
 
@@ -351,6 +435,7 @@ export function PropertyEditorModal({
       longitude: property?.longitude ?? null,
       cover_image_url: coverUrl,
       galleryImages: finalGallery,
+      videos: videos.map((v, idx) => ({ ...v, display_order: idx })),
     };
 
     try {
@@ -374,7 +459,7 @@ export function PropertyEditorModal({
   const inputCls =
     "w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]";
 
-  const isBusy = saving || uploading || uploadingCover;
+  const isBusy = saving || uploading || uploadingCover || uploadingVideo;
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#090D12]/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -779,6 +864,100 @@ export function PropertyEditorModal({
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Property Videos (YouTube, Instagram, Direct URL, or Upload) */}
+          <div className="space-y-3 border-t border-[#E2E8F0] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#111111]">
+                <Video className="h-4 w-4 text-[#0284C7]" />
+                <span>Property Videos ({videos.length} attached)</span>
+              </span>
+              <label className="inline-flex items-center gap-1.5 rounded-full bg-[#090D12] text-white px-4 py-1.5 text-xs font-medium cursor-pointer hover:bg-[#0284C7] transition-colors">
+                {uploadingVideo ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {uploadingVideo
+                    ? `Uploading (${videoProgress}%)...`
+                    : "Upload Video File"}
+                </span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  disabled={uploadingVideo}
+                  onChange={handleUploadVideoFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto_auto] gap-2">
+              <input
+                value={newVideoTitle}
+                onChange={(e) => setNewVideoTitle(e.target.value)}
+                placeholder="Video label (e.g. Drone Tour)"
+                className={inputCls}
+              />
+              <input
+                value={newVideoUrl}
+                onChange={(e) => setNewVideoUrl(e.target.value)}
+                placeholder="Paste YouTube, Instagram, or MP4 URL..."
+                className={inputCls}
+              />
+              <select
+                value={newVideoSource}
+                onChange={(e) =>
+                  setNewVideoSource(
+                    e.target.value as PropertyVideo["source_type"]
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="youtube">YouTube</option>
+                <option value="instagram">Instagram</option>
+                <option value="url">Direct URL</option>
+              </select>
+              <button
+                type="button"
+                onClick={addVideoEntry}
+                className="shrink-0 rounded-xl bg-[#38BDF8] text-[#090D12] px-4 py-2.5 text-xs font-semibold hover:bg-[#0284C7] hover:text-white transition-colors inline-flex items-center justify-center gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Attach</span>
+              </button>
+            </div>
+
+            {videos.length > 0 && (
+              <div className="space-y-2 pt-1">
+                {videos.map((v, idx) => (
+                  <div
+                    key={v.id || `${v.url}-${idx}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#111111] truncate">
+                        {v.title}
+                      </p>
+                      <p className="text-[#737373] truncate">
+                        [{v.source_type}] {v.url}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVideos((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-red-500 hover:text-red-700 p-1 shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>

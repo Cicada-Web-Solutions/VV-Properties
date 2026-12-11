@@ -19,28 +19,41 @@ import { adminLogs } from "./logs";
 import { previewStore } from "./previewStore";
 import { assertNoBlobUrl, cleanupUnusedMediaUrls } from "./storage";
 import {
+  DEFAULT_SITE_COPY,
   DEFAULT_SITE_SETTINGS,
+  DEMO_BLOGS,
   DEMO_PROPERTIES,
   DEMO_REELS,
 } from "@/lib/data/demo-data";
 import { slugify } from "@/lib/utils/format";
-import type {
-  AvailabilityStatus,
+import {
+  ENQUIRY_NOTIFICATION_EMAILS,
+  type AvailabilityStatus,
+  BlogPost,
   Enquiry,
   EnquiryStatus,
   HeroBannerItem,
   Property,
   PropertyImage,
   PropertyType,
+  PropertyVideo,
   Reel,
   ReelCategory,
   ReelSourceType,
+  SiteCopy,
   SiteSettings,
+  SupportTicket,
   Testimonial,
+  TicketPriority,
+  TicketStatus,
 } from "@/types/database";
 
 const PROPERTIES_COL = "properties";
 const REELS_COL = "reels";
+const BLOGS_COL = "blogs";
+const TICKETS_COL = "tickets";
+const TICKETS_FALLBACK_COL = "site_visits";
+const TICKET_FALLBACK_KIND = "support_ticket";
 const ENQUIRIES_COL = "enquiries";
 const TESTIMONIALS_COL = "testimonials";
 const SETTINGS_COL = "system_settings";
@@ -203,10 +216,75 @@ export function mapFirestoreProperty(id: string, data: DocumentData): Property {
     longitude: data.longitude ?? data.location?.geo?.longitude ?? null,
     cover_image_url: coverUrl,
     images: mediaList,
+    videos: Array.isArray(data.videos)
+      ? data.videos.map((v: DocumentData, idx: number) => ({
+          id: String(v.id || `${id}-vid-${idx}`),
+          title: String(v.title || data.title || `Video ${idx + 1}`),
+          url: String(v.url || ""),
+          source_type:
+            (v.source_type as PropertyVideo["source_type"]) || "url",
+          display_order: Number(v.display_order ?? idx),
+        }))
+      : [],
     is_demo: Boolean(data.is_demo ?? data.isDemo),
     created_at: toIsoDate(data.created_at || data.createdAt),
     updated_at: toIsoDate(data.updated_at || data.updatedAt),
   };
+}
+
+export function mapFirestoreBlog(id: string, data: DocumentData): BlogPost {
+  const rawImages = Array.isArray(data.images)
+    ? data.images
+        .filter((u: unknown): u is string => typeof u === "string" && Boolean(u.trim()))
+        .slice(0, 5)
+    : [];
+  return {
+    id,
+    title: String(data.title || ""),
+    slug: String(data.slug || slugify(String(data.title || id)) || id),
+    excerpt: String(
+      data.excerpt ||
+        (typeof data.content === "string" ? data.content.slice(0, 180) : "")
+    ),
+    content: String(data.content || ""),
+    category: String(data.category || "Development Insights"),
+    author_name: String(data.author_name || "V.V Properties"),
+    images: rawImages,
+    is_published: data.is_published !== false,
+    is_featured: Boolean(data.is_featured),
+    created_at: toIsoDate(data.created_at || data.createdAt),
+    updated_at: toIsoDate(data.updated_at || data.updatedAt),
+  };
+}
+
+export function mapFirestoreTicket(id: string, data: DocumentData): SupportTicket {
+  return {
+    id,
+    title: String(data.title || ""),
+    description: String(data.description || ""),
+    priority: (data.priority as TicketPriority) || "Medium",
+    status: (data.status as TicketStatus) || "Open",
+    created_by_email: String(data.created_by_email || data.actor || "admin"),
+    developer_notes:
+      typeof data.developer_notes === "string" ? data.developer_notes : "",
+    created_at: toIsoDate(data.created_at || data.createdAt),
+    updated_at: toIsoDate(data.updated_at || data.updatedAt),
+  };
+}
+
+export function mapFirestoreSiteCopy(data?: DocumentData): SiteCopy {
+  if (!data) return { ...DEFAULT_SITE_COPY };
+  const result = { ...DEFAULT_SITE_COPY };
+  (Object.keys(DEFAULT_SITE_COPY) as Array<keyof SiteCopy>).forEach((key) => {
+    const val = data[key];
+    if (typeof val === "string" && val.trim().length > 0) {
+      result[key] = val;
+    }
+  });
+  if (typeof data.updated_at === "string") {
+    result.updated_at = data.updated_at;
+  }
+  return result;
 }
 
 export function mapFirestoreReel(id: string, data: DocumentData): Reel {
@@ -366,6 +444,17 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
 
   const { banners, activeImages } = normalizeHeroBanners(data);
 
+  const rawWhatsapp = String(
+    data.whatsapp_number || data.whatsappNumber || ""
+  ).trim();
+  const waDigits = rawWhatsapp.replace(/[^\d]/g, "");
+  const effectiveWhatsapp =
+    !rawWhatsapp ||
+    waDigits === "9994889221" ||
+    waDigits === "919994889221"
+      ? DEFAULT_SITE_SETTINGS.whatsapp_number
+      : rawWhatsapp;
+
   return {
     ...DEFAULT_SITE_SETTINGS,
     business_name:
@@ -380,10 +469,7 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
         ? data.heroSlideDelayMs
         : DEFAULT_SITE_SETTINGS.hero_slide_delay_ms ?? 4800,
     phone: data.phone || data.contactPhone || DEFAULT_SITE_SETTINGS.phone,
-    whatsapp_number:
-      data.whatsapp_number ||
-      data.whatsappNumber ||
-      DEFAULT_SITE_SETTINGS.whatsapp_number,
+    whatsapp_number: effectiveWhatsapp,
     email: data.email ?? data.contactEmail ?? DEFAULT_SITE_SETTINGS.email,
     office_address:
       data.office_address ||
@@ -446,6 +532,11 @@ function collectPropertyImageUrls(data: DocumentData | undefined): string[] {
       if (typeof m?.url === "string") urls.push(m.url);
     });
   }
+  if (Array.isArray(data.videos)) {
+    data.videos.forEach((v: { url?: string }) => {
+      if (typeof v?.url === "string") urls.push(v.url);
+    });
+  }
   return Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean)));
 }
 
@@ -463,8 +554,13 @@ export interface AdminRealtimeCallbacks {
   onEnquiries: (items: Enquiry[]) => void;
   onTestimonials: (items: Testimonial[]) => void;
   onSettings: (settings: SiteSettings) => void;
+  onBlogs?: (items: BlogPost[]) => void;
+  onTickets?: (items: SupportTicket[]) => void;
+  onSiteCopy?: (copy: SiteCopy) => void;
   onPermissionDenied?: (denied: boolean) => void;
 }
+
+const BLOGS_FALLBACK_DOC = "blogs_store";
 
 export const firebaseRepo = {
   async fetchAllAdminData(): Promise<{
@@ -472,7 +568,10 @@ export const firebaseRepo = {
     reels: Reel[];
     enquiries: Enquiry[];
     testimonials: Testimonial[];
+    blogs: BlogPost[];
+    tickets: SupportTicket[];
     settings: SiteSettings;
+    siteCopy: SiteCopy;
     mode: "live" | "preview";
     permissionDenied?: boolean;
   }> {
@@ -495,24 +594,44 @@ export const firebaseRepo = {
       return null;
     };
 
-    const [propsSnap, reelsSnap, enqSnap, testimonialsSnap, settingsSnap] =
-      await Promise.all([
-        getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc")))
-          .catch(() => getDocs(collection(db, PROPERTIES_COL)))
-          .catch(handleErr),
-        getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc")))
-          .catch(() => getDocs(collection(db, REELS_COL)))
-          .catch(handleErr),
-        getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc")))
-          .catch(() => getDocs(collection(db, ENQUIRIES_COL)))
-          .catch(handleErr),
-        getDocs(
-          query(collection(db, TESTIMONIALS_COL), orderBy("display_order", "asc"))
+    const [
+      propsSnap,
+      reelsSnap,
+      enqSnap,
+      testimonialsSnap,
+      settingsSnap,
+      copySnap,
+      blogsSnap,
+      blogsFallbackSnap,
+      ticketsSnap,
+      ticketsFallbackSnap,
+    ] = await Promise.all([
+      getDocs(query(collection(db, PROPERTIES_COL), orderBy("createdAt", "desc")))
+        .catch(() => getDocs(collection(db, PROPERTIES_COL)))
+        .catch(handleErr),
+      getDocs(query(collection(db, REELS_COL), orderBy("display_order", "asc")))
+        .catch(() => getDocs(collection(db, REELS_COL)))
+        .catch(handleErr),
+      getDocs(query(collection(db, ENQUIRIES_COL), orderBy("createdAt", "desc")))
+        .catch(() => getDocs(collection(db, ENQUIRIES_COL)))
+        .catch(handleErr),
+      getDocs(
+        query(collection(db, TESTIMONIALS_COL), orderBy("display_order", "asc"))
+      )
+        .catch(() => getDocs(collection(db, TESTIMONIALS_COL)))
+        .catch(handleErr),
+      getDoc(doc(db, SETTINGS_COL, "global")).catch(handleErr),
+      getDoc(doc(db, SETTINGS_COL, "copy")).catch(() => null),
+      getDocs(collection(db, BLOGS_COL)).catch(() => null),
+      getDoc(doc(db, SETTINGS_COL, BLOGS_FALLBACK_DOC)).catch(() => null),
+      getDocs(collection(db, TICKETS_COL)).catch(() => null),
+      getDocs(
+        query(
+          collection(db, TICKETS_FALLBACK_COL),
+          where("kind", "==", TICKET_FALLBACK_KIND)
         )
-          .catch(() => getDocs(collection(db, TESTIMONIALS_COL)))
-          .catch(handleErr),
-        getDoc(doc(db, SETTINGS_COL, "global")).catch(handleErr),
-      ]);
+      ).catch(() => null),
+    ]);
 
     const properties = propsSnap
       ? propsSnap.docs
@@ -544,13 +663,48 @@ export const firebaseRepo = {
           .sort((a, b) => a.display_order - b.display_order)
       : [];
 
+    const blogsPrimary = blogsSnap
+      ? blogsSnap.docs.map((d) => mapFirestoreBlog(d.id, d.data()))
+      : [];
+    const blogsFallbackRaw =
+      blogsFallbackSnap && blogsFallbackSnap.exists()
+        ? (blogsFallbackSnap.data().items as Array<Record<string, unknown>> | undefined)
+        : undefined;
+    const blogsFallback = Array.isArray(blogsFallbackRaw)
+      ? blogsFallbackRaw.map((item) =>
+          mapFirestoreBlog(String(item.id || `blog-${Date.now()}`), item)
+        )
+      : [];
+    const blogById = new Map<string, BlogPost>();
+    [...blogsFallback, ...blogsPrimary].forEach((b) => blogById.set(b.id, b));
+    const blogs = Array.from(blogById.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    const ticketsPrimary = ticketsSnap
+      ? ticketsSnap.docs.map((d) => mapFirestoreTicket(d.id, d.data()))
+      : [];
+    const ticketsFallback = ticketsFallbackSnap
+      ? ticketsFallbackSnap.docs.map((d) => mapFirestoreTicket(d.id, d.data()))
+      : [];
+    const ticketById = new Map<string, SupportTicket>();
+    [...ticketsFallback, ...ticketsPrimary].forEach((t) => ticketById.set(t.id, t));
+    const tickets = Array.from(ticketById.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
     return {
       properties,
       reels,
       enquiries,
       testimonials,
+      blogs,
+      tickets,
       settings: mapFirestoreSettings(
         settingsSnap && settingsSnap.exists() ? settingsSnap.data() : undefined
+      ),
+      siteCopy: mapFirestoreSiteCopy(
+        copySnap && copySnap.exists() ? copySnap.data() : undefined
       ),
       mode: "live",
       permissionDenied,
@@ -570,6 +724,9 @@ export const firebaseRepo = {
         callbacks.onEnquiries(snap.enquiries);
         callbacks.onTestimonials(snap.testimonials);
         callbacks.onSettings(snap.settings);
+        callbacks.onBlogs?.(snap.blogs);
+        callbacks.onTickets?.(snap.tickets);
+        callbacks.onSiteCopy?.(snap.siteCopy);
       });
     }
 
@@ -643,12 +800,109 @@ export const firebaseRepo = {
       onErr
     );
 
+    const unsubCopy = onSnapshot(
+      doc(db, SETTINGS_COL, "copy"),
+      (snap) => {
+        callbacks.onSiteCopy?.(
+          mapFirestoreSiteCopy(snap.exists() ? snap.data() : undefined)
+        );
+      },
+      () => {}
+    );
+
+    let blogsPrimaryCache: BlogPost[] = [];
+    let blogsFallbackCache: BlogPost[] = [];
+    const emitMergedBlogs = () => {
+      const merged = new Map<string, BlogPost>();
+      [...blogsFallbackCache, ...blogsPrimaryCache].forEach((b) =>
+        merged.set(b.id, b)
+      );
+      callbacks.onBlogs?.(
+        Array.from(merged.values()).sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      );
+    };
+
+    const unsubBlogs = onSnapshot(
+      collection(db, BLOGS_COL),
+      (snap) => {
+        blogsPrimaryCache = snap.docs.map((d) =>
+          mapFirestoreBlog(d.id, d.data())
+        );
+        emitMergedBlogs();
+      },
+      () => {}
+    );
+
+    const unsubBlogsFallback = onSnapshot(
+      doc(db, SETTINGS_COL, BLOGS_FALLBACK_DOC),
+      (snap) => {
+        const raw = snap.exists()
+          ? (snap.data().items as Array<Record<string, unknown>> | undefined)
+          : undefined;
+        blogsFallbackCache = Array.isArray(raw)
+          ? raw.map((item) =>
+              mapFirestoreBlog(String(item.id || `blog-${Date.now()}`), item)
+            )
+          : [];
+        emitMergedBlogs();
+      },
+      () => {}
+    );
+
+    let ticketsPrimaryCache: SupportTicket[] = [];
+    let ticketsFallbackCache: SupportTicket[] = [];
+    const emitMergedTickets = () => {
+      const merged = new Map<string, SupportTicket>();
+      [...ticketsFallbackCache, ...ticketsPrimaryCache].forEach((t) =>
+        merged.set(t.id, t)
+      );
+      callbacks.onTickets?.(
+        Array.from(merged.values()).sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      );
+    };
+
+    const unsubTickets = onSnapshot(
+      collection(db, TICKETS_COL),
+      (snap) => {
+        ticketsPrimaryCache = snap.docs.map((d) =>
+          mapFirestoreTicket(d.id, d.data())
+        );
+        emitMergedTickets();
+      },
+      () => {}
+    );
+
+    const unsubTicketsFallback = onSnapshot(
+      query(
+        collection(db, TICKETS_FALLBACK_COL),
+        where("kind", "==", TICKET_FALLBACK_KIND)
+      ),
+      (snap) => {
+        ticketsFallbackCache = snap.docs.map((d) =>
+          mapFirestoreTicket(d.id, d.data())
+        );
+        emitMergedTickets();
+      },
+      () => {}
+    );
+
     return () => {
       unsubProps();
       unsubReels();
       unsubEnquiries();
       unsubTestimonials();
       unsubSettings();
+      unsubCopy();
+      unsubBlogs();
+      unsubBlogsFallback();
+      unsubTickets();
+      unsubTicketsFallback();
     };
   },
 
@@ -674,6 +928,16 @@ export const firebaseRepo = {
       input.cover_image_url ||
       "/images/villa-duplex.jpg";
 
+    const mappedVideos: PropertyVideo[] = (input.videos ?? [])
+      .map((v, idx) => ({
+        id: v.id || `vid-${Date.now()}-${idx}`,
+        title: (v.title || input.title || `Video ${idx + 1}`).trim(),
+        url: (v.url || "").trim(),
+        source_type: v.source_type || "url",
+        display_order: idx,
+      }))
+      .filter((v) => Boolean(v.url));
+
     if (!isFirebaseConfigured) {
       const id = existingId || `prop-${Date.now()}`;
       const now = new Date().toISOString();
@@ -691,6 +955,7 @@ export const firebaseRepo = {
           id,
           cover_image_url: coverUrl,
           images: mappedImages,
+          videos: mappedVideos,
           is_demo: false,
           created_at:
             draft.properties.find((p) => p.id === id)?.created_at || now,
@@ -746,8 +1011,6 @@ export const firebaseRepo = {
 
     const firestoreStatus = !input.is_published
       ? "draft"
-      : input.availability_status === "Sold"
-      ? "sold"
       : input.availability_status === "Booked"
       ? "inactive"
       : "active";
@@ -761,6 +1024,7 @@ export const firebaseRepo = {
       slug: resolvedSlug,
       is_demo: Boolean(input.is_demo),
       images: mappedImages,
+      videos: mappedVideos,
       cover_image_url: coverUrl,
       // Dual-write fields compatible with admin-portal schema
       propertyType: toTeamPropertyType(input.property_type),
@@ -799,14 +1063,14 @@ export const firebaseRepo = {
         })`
       );
 
-      // Clean up replaced/removed images ONLY AFTER Firestore update succeeded
       const retainedSet = new Set([
         coverUrl,
         ...mappedImages.map((m) => m.image_url),
+        ...((input.videos ?? []).map((v) => v.url).filter(Boolean)),
       ]);
       const removedUrls = previousImageUrls.filter((u) => !retainedSet.has(u));
       if (removedUrls.length > 0) {
-        void cleanupUnusedMediaUrls(removedUrls);
+        await cleanupUnusedMediaUrls(removedUrls);
       }
 
       return targetId;
@@ -844,7 +1108,7 @@ export const firebaseRepo = {
     void adminLogs.append("PROPERTY_DELETED", `Deleted property "${title}" (${id})`);
 
     if (oldUrls.length > 0) {
-      void cleanupUnusedMediaUrls(oldUrls);
+      await cleanupUnusedMediaUrls(oldUrls);
     }
   },
 
@@ -1251,6 +1515,18 @@ export const firebaseRepo = {
       payload.email?.trim() || payload.name.trim()
     );
 
+    void addDoc(collection(db, TICKETS_FALLBACK_COL), {
+      kind: "enquiry_alert",
+      enquiry_id: ref.id,
+      customer_name: payload.name.trim(),
+      customer_phone: payload.phone.trim(),
+      property_title: payload.property_title || null,
+      target_emails: [...ENQUIRY_NOTIFICATION_EMAILS],
+      excluded_emails: ["cicadawebsolutions@gmail.com"],
+      createdAt: serverTimestamp(),
+      created_at: now,
+    }).catch(() => null);
+
     return { id: ref.id, persisted: true };
   },
 
@@ -1464,6 +1740,8 @@ export const firebaseRepo = {
       "media_library",
       PROPERTIES_COL,
       REELS_COL,
+      BLOGS_COL,
+      TICKETS_COL,
       ENQUIRIES_COL,
       TESTIMONIALS_COL,
       "site_analytics",
@@ -1480,6 +1758,358 @@ export const firebaseRepo = {
     }
 
     await deleteDoc(doc(db, SETTINGS_COL, "global")).catch(() => null);
+    await deleteDoc(doc(db, SETTINGS_COL, "copy")).catch(() => null);
+    await deleteDoc(doc(db, SETTINGS_COL, BLOGS_FALLBACK_DOC)).catch(() => null);
     await adminLogs.clearAll();
   },
+
+  async fetchSiteCopy(): Promise<SiteCopy> {
+    if (!isFirebaseConfigured) {
+      return previewStore.getSnapshot().siteCopy;
+    }
+    const { db } = getFirebaseServices();
+    if (!db) return { ...DEFAULT_SITE_COPY };
+    const snap = await getDoc(doc(db, SETTINGS_COL, "copy")).catch(() => null);
+    return mapFirestoreSiteCopy(snap?.exists() ? snap.data() : undefined);
+  },
+
+  async saveSiteCopy(nextCopy: SiteCopy): Promise<void> {
+    const now = new Date().toISOString();
+    const payload: SiteCopy = {
+      ...DEFAULT_SITE_COPY,
+      ...nextCopy,
+      updated_at: now,
+    };
+
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.siteCopy = payload;
+      });
+      await adminLogs.append("COPY_UPDATED", "Website copy updated");
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    await setDoc(
+      doc(db, SETTINGS_COL, "copy"),
+      {
+        ...payload,
+        updatedAt: serverTimestamp(),
+        updated_at: now,
+      },
+      { merge: true }
+    );
+    await adminLogs.append("COPY_UPDATED", "Website copy updated");
+  },
+
+  async saveBlog(
+    input: Omit<BlogPost, "id" | "created_at" | "updated_at">,
+    existingId?: string
+  ): Promise<string> {
+    const cleanedImages = (input.images ?? [])
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    cleanedImages.forEach((url, idx) =>
+      assertNoBlobUrl(url, `Blog image #${idx + 1}`)
+    );
+
+    const now = new Date().toISOString();
+    const baseSlug =
+      slugify(input.slug || input.title) ||
+      `blog-${Date.now().toString(36)}`;
+
+    if (!isFirebaseConfigured) {
+      const id = existingId || `blog-${Date.now()}`;
+      previewStore.mutate((draft) => {
+        const nextBlog: BlogPost = {
+          ...input,
+          id,
+          slug: baseSlug,
+          images: cleanedImages,
+          created_at:
+            draft.blogs.find((b) => b.id === id)?.created_at || now,
+          updated_at: now,
+        };
+        const idx = draft.blogs.findIndex((b) => b.id === id);
+        if (idx >= 0) draft.blogs[idx] = nextBlog;
+        else draft.blogs.unshift(nextBlog);
+      });
+      void adminLogs.append(
+        existingId ? "BLOG_UPDATED" : "BLOG_CREATED",
+        input.title
+      );
+      return id;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const targetId =
+      existingId || doc(collection(db, BLOGS_COL)).id;
+    let prevImages: string[] = [];
+
+    if (existingId) {
+      const prevSnap = await getDoc(doc(db, BLOGS_COL, existingId)).catch(
+        () => null
+      );
+      if (prevSnap?.exists() && Array.isArray(prevSnap.data().images)) {
+        prevImages = prevSnap.data().images.filter(
+          (u: unknown): u is string => typeof u === "string"
+        );
+      }
+    }
+
+    const payload: Record<string, unknown> = {
+      id: targetId,
+      title: input.title.trim(),
+      slug: baseSlug,
+      excerpt: input.excerpt.trim(),
+      content: input.content.trim(),
+      category: input.category.trim() || "Development Insights",
+      author_name: input.author_name.trim() || "V.V Properties",
+      images: cleanedImages,
+      is_published: Boolean(input.is_published),
+      is_featured: Boolean(input.is_featured),
+      updated_at: now,
+      updatedAt: serverTimestamp(),
+    };
+    if (!existingId) {
+      payload.created_at = now;
+      payload.createdAt = serverTimestamp();
+    }
+
+    let writtenPrimary = false;
+    try {
+      await setDoc(doc(db, BLOGS_COL, targetId), payload, { merge: true });
+      writtenPrimary = true;
+    } catch {
+      // Fallback store inside system_settings/blogs_store for environments with legacy rules
+    }
+
+    if (!writtenPrimary) {
+      const storeRef = doc(db, SETTINGS_COL, BLOGS_FALLBACK_DOC);
+      const storeSnap = await getDoc(storeRef).catch(() => null);
+      const existingItems =
+        storeSnap?.exists() && Array.isArray(storeSnap.data().items)
+          ? (storeSnap.data().items as Array<Record<string, unknown>>)
+          : [];
+      const idx = existingItems.findIndex((item) => String(item.id) === targetId);
+      if (idx >= 0 && Array.isArray(existingItems[idx].images)) {
+        prevImages = (existingItems[idx].images as unknown[]).filter(
+          (u): u is string => typeof u === "string"
+        );
+      }
+      const fallbackItem = {
+        ...payload,
+        created_at:
+          idx >= 0 && typeof existingItems[idx].created_at === "string"
+            ? existingItems[idx].created_at
+            : now,
+        updatedAt: now,
+      };
+      const nextItems =
+        idx >= 0
+          ? existingItems.map((it, i) => (i === idx ? fallbackItem : it))
+          : [fallbackItem, ...existingItems];
+      await setDoc(
+        storeRef,
+        { items: nextItems, updated_at: now, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    }
+
+    const removed = prevImages.filter((u) => !cleanedImages.includes(u));
+    if (removed.length > 0) {
+      await cleanupUnusedMediaUrls(removed);
+    }
+
+    void adminLogs.append(
+      existingId ? "BLOG_UPDATED" : "BLOG_CREATED",
+      `${input.title.trim()} (${input.is_published ? "Published" : "Draft"})`
+    );
+    return targetId;
+  },
+
+  async deleteBlog(id: string): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.blogs = draft.blogs.filter((b) => b.id !== id);
+      });
+      void adminLogs.append("BLOG_DELETED", `Deleted blog ${id}`);
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const oldUrls: string[] = [];
+    const primaryRef = doc(db, BLOGS_COL, id);
+    const primarySnap = await getDoc(primaryRef).catch(() => null);
+    if (primarySnap?.exists() && Array.isArray(primarySnap.data().images)) {
+      primarySnap.data().images.forEach((u: unknown) => {
+        if (typeof u === "string") oldUrls.push(u);
+      });
+    }
+    await deleteDoc(primaryRef).catch(() => null);
+
+    const storeRef = doc(db, SETTINGS_COL, BLOGS_FALLBACK_DOC);
+    const storeSnap = await getDoc(storeRef).catch(() => null);
+    if (storeSnap?.exists() && Array.isArray(storeSnap.data().items)) {
+      const items = storeSnap.data().items as Array<Record<string, unknown>>;
+      const target = items.find((it) => String(it.id) === id);
+      if (target && Array.isArray(target.images)) {
+        target.images.forEach((u) => {
+          if (typeof u === "string") oldUrls.push(u);
+        });
+      }
+      const nextItems = items.filter((it) => String(it.id) !== id);
+      if (nextItems.length !== items.length) {
+        await setDoc(
+          storeRef,
+          { items: nextItems, updated_at: new Date().toISOString() },
+          { merge: true }
+        ).catch(() => null);
+      }
+    }
+
+    void adminLogs.append("BLOG_DELETED", `Deleted blog ${id}`);
+    if (oldUrls.length > 0) {
+      await cleanupUnusedMediaUrls(Array.from(new Set(oldUrls)));
+    }
+  },
+
+  async saveTicket(input: {
+    title: string;
+    description: string;
+    priority: TicketPriority;
+    created_by_email: string;
+  }): Promise<string> {
+    const now = new Date().toISOString();
+    if (!isFirebaseConfigured) {
+      const id = `tkt-${Date.now()}`;
+      previewStore.mutate((draft) => {
+        draft.tickets.unshift({
+          id,
+          title: input.title.trim(),
+          description: input.description.trim(),
+          priority: input.priority,
+          status: "Open",
+          created_by_email: input.created_by_email,
+          developer_notes: "",
+          created_at: now,
+          updated_at: now,
+        });
+      });
+      void adminLogs.append(
+        "TICKET_CREATED",
+        `${input.title.trim()} (${input.priority})`
+      );
+      return id;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const payload = {
+      title: input.title.trim(),
+      description: input.description.trim(),
+      priority: input.priority,
+      status: "Open" as TicketStatus,
+      created_by_email: input.created_by_email,
+      developer_notes: "",
+      created_at: now,
+      updated_at: now,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      const ref = await addDoc(collection(db, TICKETS_COL), payload);
+      void adminLogs.append(
+        "TICKET_CREATED",
+        `${input.title.trim()} (${input.priority})`
+      );
+      return ref.id;
+    } catch {
+      const ref = await addDoc(collection(db, TICKETS_FALLBACK_COL), {
+        ...payload,
+        kind: TICKET_FALLBACK_KIND,
+      });
+      void adminLogs.append(
+        "TICKET_CREATED",
+        `${input.title.trim()} (${input.priority})`
+      );
+      return ref.id;
+    }
+  },
+
+  async updateTicket(
+    id: string,
+    updates: {
+      status?: TicketStatus;
+      priority?: TicketPriority;
+      developer_notes?: string;
+    }
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        const idx = draft.tickets.findIndex((t) => t.id === id);
+        if (idx >= 0) {
+          draft.tickets[idx] = {
+            ...draft.tickets[idx],
+            ...updates,
+            updated_at: now,
+          };
+        }
+      });
+      void adminLogs.append(
+        "TICKET_UPDATED",
+        `Ticket ${id}${updates.status ? ` -> ${updates.status}` : ""}`
+      );
+      return;
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    const patch = {
+      ...updates,
+      updated_at: now,
+      updatedAt: serverTimestamp(),
+    };
+
+    const primaryRef = doc(db, TICKETS_COL, id);
+    const primarySnap = await getDoc(primaryRef).catch(() => null);
+    if (primarySnap?.exists()) {
+      await updateDoc(primaryRef, patch);
+    } else {
+      await updateDoc(doc(db, TICKETS_FALLBACK_COL, id), patch);
+    }
+    void adminLogs.append(
+      "TICKET_UPDATED",
+      `Ticket ${id}${updates.status ? ` -> ${updates.status}` : ""}`
+    );
+  },
+
+  async deleteTicket(id: string): Promise<void> {
+    if (!isFirebaseConfigured) {
+      previewStore.mutate((draft) => {
+        draft.tickets = draft.tickets.filter((t) => t.id !== id);
+      });
+      void adminLogs.append("TICKET_DELETED", `Deleted ticket ${id}`);
+      return;
+    }
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore is not configured.");
+
+    await deleteDoc(doc(db, TICKETS_COL, id)).catch(() => null);
+    await deleteDoc(doc(db, TICKETS_FALLBACK_COL, id)).catch(() => null);
+    void adminLogs.append("TICKET_DELETED", `Deleted ticket ${id}`);
+  },
 };
+
+void DEMO_BLOGS;

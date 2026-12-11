@@ -14,10 +14,13 @@ import {
 import { firebaseRepo } from "@/lib/firebase/repository";
 import type {
   AdminRole,
+  BlogPost,
   Enquiry,
   Property,
   Reel,
+  SiteCopy,
   SiteSettings,
+  SupportTicket,
   Testimonial,
 } from "@/types/database";
 
@@ -28,7 +31,10 @@ interface LoadedAdminState {
   reels: Reel[];
   enquiries: Enquiry[];
   testimonials: Testimonial[];
+  blogs: BlogPost[];
+  tickets: SupportTicket[];
   settings: SiteSettings;
+  siteCopy: SiteCopy;
   mode: "live" | "preview";
   permissionDenied?: boolean;
 }
@@ -52,7 +58,10 @@ export default function AdminPage() {
           reels: data.reels,
           enquiries: data.enquiries,
           testimonials: data.testimonials,
+          blogs: data.blogs,
+          tickets: data.tickets,
           settings: data.settings,
+          siteCopy: data.siteCopy,
           mode: data.mode,
           permissionDenied: data.permissionDenied,
         });
@@ -120,7 +129,10 @@ export default function AdminPage() {
       initialReels={state.reels}
       initialEnquiries={state.enquiries}
       initialTestimonials={state.testimonials}
+      initialBlogs={state.blogs}
+      initialTickets={state.tickets}
       initialSettings={state.settings}
+      initialSiteCopy={state.siteCopy}
     />
   );
 }

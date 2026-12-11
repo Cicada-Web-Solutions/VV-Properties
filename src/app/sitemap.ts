@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getPublishedProperties } from "@/lib/data/queries";
+import { getPublishedBlogs, getPublishedProperties } from "@/lib/data/queries";
 import { SERVICES_DATA } from "@/lib/data/services-data";
 import { getCanonicalSiteUrl } from "@/lib/firebase/config";
 
@@ -17,7 +17,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${siteUrl}/about`,
       lastModified: new Date(),
       changeFrequency: "monthly",
-      priority: 0.7,
+      priority: 0.75,
+    },
+    {
+      url: `${siteUrl}/properties`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.95,
     },
     {
       url: `${siteUrl}/services`,
@@ -32,27 +38,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     {
-      url: `${siteUrl}/projects/plots`,
+      url: `${siteUrl}/blogs`,
       lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/projects/villas`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/projects/farmlands`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/properties`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
+      changeFrequency: "weekly",
       priority: 0.85,
     },
     {
@@ -70,14 +58,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const { properties } = await getPublishedProperties({ pageSize: 100 });
+    const [{ properties }, { blogs }] = await Promise.all([
+      getPublishedProperties({ pageSize: 100 }),
+      getPublishedBlogs(),
+    ]);
     const propertyRoutes: MetadataRoute.Sitemap = properties.map((p) => ({
       url: `${siteUrl}/properties/${p.slug}`,
       lastModified: new Date(p.updated_at || p.created_at),
       changeFrequency: "weekly",
-      priority: 0.8,
+      priority: 0.85,
     }));
-    return [...staticRoutes, ...propertyRoutes];
+    const blogRoutes: MetadataRoute.Sitemap = blogs.map((b) => ({
+      url: `${siteUrl}/blogs/${b.slug}`,
+      lastModified: new Date(b.updated_at || b.created_at),
+      changeFrequency: "monthly",
+      priority: 0.75,
+    }));
+    return [...staticRoutes, ...propertyRoutes, ...blogRoutes];
   } catch {
     return staticRoutes;
   }

@@ -139,7 +139,10 @@ export function EnquiryForm({
     .filter(Boolean)
     .join("\n");
 
-  const whatsappUrl = buildWhatsAppUrl(whatsappNumber, waMessage);
+  const whatsappUrl = buildWhatsAppUrl(
+    whatsappNumber?.trim() || "+919994889227",
+    waMessage
+  );
 
   const inputBase = cn(
     "w-full rounded-2xl border px-4 py-3 text-[15px] transition-colors focus:outline-none focus:ring-2 focus:ring-[#38BDF8]",

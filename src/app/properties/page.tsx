@@ -7,9 +7,9 @@ import { getPublishedProperties } from "@/lib/data/queries";
 import type { PropertyFilterParams } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: "Properties in Coimbatore",
+  title: "Our Projects & Properties in Coimbatore",
   description:
-    "Explore available residential plots, villas, independent houses, apartments, commercial properties, and investment land across Coimbatore.",
+    "Browse V.V Properties' portfolio of DTCP-approved residential plots, luxury villas, custom homes, farmlands, and commercial developments across Coimbatore.",
   alternates: { canonical: "/properties" },
 };
 

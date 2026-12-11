@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
-  AVAILABILITY_STATUSES,
   ENQUIRY_STATUSES,
   PROPERTY_TYPES,
   REEL_CATEGORIES,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
 } from "@/types/database";
 
 const safePersistentUrl = z
@@ -69,7 +70,7 @@ export const propertySchema = z.object({
   area_value: z.coerce.number().min(0).optional().nullable(),
   area_unit: z.string().trim().min(1).max(30).default("sq ft"),
   plot_dimensions: z.string().trim().max(80).optional().nullable(),
-  availability_status: z.enum(AVAILABILITY_STATUSES as [string, ...string[]]),
+  availability_status: z.enum(["Available", "Booked", "Sold"]).default("Available"),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),
   amenities: z.array(z.string().trim().min(1)).default([]),
@@ -159,4 +160,23 @@ export const siteSettingsSchema = z.object({
 export const adminLoginSchema = z.object({
   email: z.string().trim().email("Please enter a valid admin email."),
   password: z.string().min(6, "Password must be at least 6 characters."),
+});
+
+export const blogSchema = z.object({
+  title: z.string().trim().min(3, "Blog title is required.").max(200),
+  slug: z.string().trim().min(2).max(220),
+  excerpt: z.string().trim().max(400).default(""),
+  content: z.string().trim().min(10, "Blog content is required.").max(20000),
+  category: z.string().trim().max(80).default("Development Insights"),
+  author_name: z.string().trim().max(120).default("V.V Properties"),
+  images: z.array(safePersistentUrl).max(5).default([]),
+  is_published: z.boolean().default(true),
+  is_featured: z.boolean().default(false),
+});
+
+export const ticketSchema = z.object({
+  title: z.string().trim().min(3, "Ticket title is required.").max(180),
+  description: z.string().trim().min(5, "Description is required.").max(5000),
+  priority: z.enum(TICKET_PRIORITIES as [string, ...string[]]).default("Medium"),
+  status: z.enum(TICKET_STATUSES as [string, ...string[]]).default("Open"),
 });

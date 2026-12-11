@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/ui/BrandIcons";
 import type { SiteSettings } from "@/types/database";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
@@ -9,7 +9,11 @@ import { buildWhatsAppUrl } from "@/lib/utils/format";
 export function FloatingActions({ settings }: { settings: SiteSettings }) {
   const effectivePhone = settings.phone?.trim() || "+919994889221";
   const effectiveWhatsapp =
-    settings.whatsapp_number?.trim() || effectivePhone || "+919994889221";
+    settings.whatsapp_number?.trim() || "+919994889227";
+  const mailEmail = settings.email?.trim() || "vvpropertiesrealty@gmail.com";
+  const mailHref = `mailto:${mailEmail}?subject=${encodeURIComponent(
+    "Property & Construction Enquiry - V.V Properties"
+  )}`;
 
   const whatsappUrl = buildWhatsAppUrl(
     effectiveWhatsapp,
@@ -23,7 +27,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
 
   return (
     <>
-      {/* Desktop Bottom-Right Call + WhatsApp Floating Actions */}
+      {/* Desktop Bottom-Right Call + WhatsApp + Mail Floating Actions */}
       <div className="hidden md:flex flex-col items-center gap-3.5 fixed bottom-6 right-6 z-40">
         {/* White & Sky-Blue Floating & Subtly Ringing Call Icon */}
         <div className="relative vv-call-float">
@@ -74,15 +78,25 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
             <WhatsAppIcon className="h-7 w-7" />
           </Link>
         )}
+
+        {/* Mail FAB below WhatsApp */}
+        <a
+          href={mailHref}
+          aria-label="Email V.V Properties"
+          title={`Email ${mailEmail}`}
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-[#090D12] text-white border-2 border-white shadow-[0_10px_28px_rgba(9,13,18,0.28)] transition-all duration-300 hover:bg-[#0284C7] hover:scale-110"
+        >
+          <Mail className="h-6 w-6" />
+        </a>
       </div>
 
       {/* Mobile Frosted Bottom Action Bar */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 py-2.5 bg-white/85 backdrop-blur-md border-t border-[#E2E8F0]">
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           {telHref ? (
             <a
               href={telHref}
-              className="flex items-center justify-center gap-2 rounded-full bg-[#0284C7] text-white border border-white py-3 text-sm font-medium shadow-sm"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white py-3 text-xs sm:text-sm font-medium shadow-sm"
             >
               <Phone className="h-4 w-4 vv-call-ring" />
               <span>Call us</span>
@@ -90,7 +104,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#0284C7] text-white border border-white py-3 text-sm font-medium shadow-sm"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white py-3 text-xs sm:text-sm font-medium shadow-sm"
             >
               <Phone className="h-4 w-4 vv-call-ring" />
               <span>Call us</span>
@@ -102,7 +116,7 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#1FA855] text-white py-3 text-sm font-medium"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white py-3 text-xs sm:text-sm font-medium"
             >
               <WhatsAppIcon className="h-4 w-4" />
               <span>WhatsApp</span>
@@ -110,12 +124,20 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-2 rounded-full bg-[#1FA855] text-white py-3 text-sm font-medium"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white py-3 text-xs sm:text-sm font-medium"
             >
               <WhatsAppIcon className="h-4 w-4" />
               <span>WhatsApp</span>
             </Link>
           )}
+
+          <a
+            href={mailHref}
+            className="flex items-center justify-center gap-1.5 rounded-full bg-[#090D12] text-white py-3 text-xs sm:text-sm font-medium"
+          >
+            <Mail className="h-4 w-4" />
+            <span>Mail us</span>
+          </a>
         </div>
       </div>
     </>

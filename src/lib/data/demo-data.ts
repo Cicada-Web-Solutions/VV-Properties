@@ -1,4 +1,4 @@
-import type { Property, Reel, SiteSettings } from "@/types/database";
+import type { BlogPost, Property, Reel, SiteCopy, SiteSettings } from "@/types/database";
 
 /**
  * Default site settings anchored on verified Google Business Profile details
@@ -20,7 +20,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   ],
   hero_slide_delay_ms: 4800,
   phone: "+919994889221",
-  whatsapp_number: "+919994889221",
+  whatsapp_number: "+919994889227",
   email: "",
   office_address:
     "Gandhinagar, Saibaba Colony, Coimbatore, Tamil Nadu 641043",
@@ -566,5 +566,92 @@ export const DEMO_TESTIMONIALS = [
       "Placeholder testimonial: Prompt site walkthroughs and transparent answers to every question about surrounding growth.",
     tag: "Commercial Space",
     isPlaceholder: true,
+  },
+];
+
+export const DEFAULT_SITE_COPY: SiteCopy = {
+  hero_badge: "V.V PROPERTIES · REAL ESTATE DEVELOPER & BUILDER",
+  hero_title_line1: "Build a Legacy.",
+  hero_title_line2: "Own Your Future.",
+  hero_subtitle:
+    "Coimbatore's trusted real estate developer and builder — crafting DTCP/LPA approved plotted communities, bespoke villas, independent homes, and turnkey commercial spaces.",
+  hero_primary_cta: "Our Properties",
+  hero_secondary_cta: "Talk to Our Builders",
+  hero_location_pill: "Saibaba Colony · Coimbatore",
+  reels_tag: "INSTAGRAM & VIDEO TOURS",
+  reels_title: "See More. Explore Better.",
+  reels_subtitle:
+    "Take a closer look at our active developments, construction milestones, and site walkthroughs across Coimbatore.",
+  intro_tag: "WHO WE ARE",
+  intro_title: "Building Communities Across Coimbatore.",
+  intro_lead:
+    "V.V Properties is a premier real estate developer and builder in Coimbatore, Tamil Nadu, developing residential layouts, luxury villas, and commercial spaces built to last.",
+  intro_body:
+    "From turnkey architectural construction, DTCP/LPA project approvals, and infrastructure development to deed registration, rent & lease, and property management, our engineering and advisory team delivers clarity at every milestone.",
+  services_tag: "OUR SERVICES",
+  services_title: "Turnkey Development & Advisory Execution.",
+  services_subtitle:
+    "From ground-up construction and statutory approvals to infrastructure delivery and management across Coimbatore.",
+  featured_tag: "OUR PROJECTS & DEVELOPMENTS",
+  featured_title: "Developments Worth Owning.",
+  why_tag: "WHY V.V PROPERTIES",
+  why_title: "Precision in Every Square Foot.",
+  why_subtitle:
+    "A quality-first real estate developer and builder delivering clear titles, engineered layouts, and lasting architectural value in Coimbatore.",
+  categories_tag: "OUR DEVELOPMENTS",
+  categories_title: "Developments Across Every Format.",
+  categories_subtitle:
+    "Explore approved residential plots, custom villas, independent homes, commercial builds, and managed farmlands across Coimbatore.",
+  cta_tag: "START YOUR BUILD",
+  cta_title: "Your Next Chapter Starts Here.",
+  cta_subtitle:
+    "Explore our signature developments — residential plots, luxury villas, custom homes, farmlands, and commercial builds across Coimbatore.",
+  cta_button: "Explore Our Properties",
+  testimonials_tag: "CLIENT PERSPECTIVES",
+  testimonials_title: "Trusted by Homeowners in Coimbatore.",
+  contact_tag: "GET IN TOUCH",
+  contact_title: "Let's Build & Plan Your Property.",
+  contact_subtitle:
+    "Share your preferred Coimbatore corridor, budget, and requirement. Our development & construction team will schedule an on-site visit.",
+  footer_headline: "Let's build your future in Coimbatore.",
+  footer_about:
+    "V.V Properties is a dedicated real estate developer in Coimbatore, Tamil Nadu, crafting approved residential layouts, bespoke luxury villas, independent homes, apartments, commercial builds, and strategic land developments across Coimbatore's top growth corridors.",
+  seo_title: "V.V Properties · Real Estate Developer & Builder in Coimbatore",
+  seo_description:
+    "V.V Properties is a premier real estate developer and builder in Coimbatore, Tamil Nadu — developing DTCP/LPA approved residential plots, custom villas, turnkey homes, and commercial spaces.",
+};
+
+export const DEMO_BLOGS: BlogPost[] = [
+  {
+    id: "demo-blog-1",
+    title: "Why Saravanampatti & Kalapatti Lead Coimbatore Residential Development",
+    slug: "saravanampatti-kalapatti-coimbatore-development-corridor",
+    excerpt:
+      "Inside the infrastructure growth, IT corridor connectivity, and DTCP layout standards shaping Coimbatore's fastest-growing residential zones.",
+    content:
+      "Over the past decade, northern and eastern Coimbatore corridors such as Saravanampatti, Kalapatti, and Keeranatham have transformed from quiet suburban belts into well-connected residential districts.\n\nAs a real estate developer and builder, V.V Properties evaluates every layout site for road width, groundwater reliability, EB feeder access, and proximity to schools and hospitals before breaking ground.\n\nFor homeowners and long-term investors, buying directly from an engineering-led developer ensures blacktop roads, underground stormwater planning, clear parent documents, and transparent timeline execution from foundation to key handover.",
+    category: "Development Insights",
+    author_name: "V.V Properties Engineering Desk",
+    images: ["/images/plot-layout.jpg", "/images/villa-duplex.jpg"],
+    is_published: true,
+    is_featured: true,
+    created_at: "2026-12-01T10:00:00.000Z",
+    updated_at: "2026-12-01T10:00:00.000Z",
+  },
+  {
+    id: "demo-blog-2",
+    title: "Turnkey Villa Construction in Coimbatore: What to Verify Before Breaking Ground",
+    slug: "turnkey-villa-construction-coimbatore-checklist",
+    excerpt:
+      "Soil testing, structural RCC grades, curing schedules, and statutory LPA approvals — a builder's checklist for stress-free home construction.",
+    content:
+      "Building an independent residence or duplex villa requires coordinated architectural planning, structural engineering, and disciplined site supervision.\n\nBefore starting construction in Coimbatore, verify soil bearing capacity, setback compliance under Tamil Nadu Combined Development and Building Rules, waterproofing specifications for terraces and wet areas, and stage-wise quality milestones.\n\nAt V.V Properties, our turnkey construction team handles soil investigation, 3D elevation & structural drawings, material procurement, and scheduled client walkthroughs through key handover.",
+    category: "Architecture & Construction",
+    author_name: "V.V Properties Builders",
+    images: ["/images/service-construction.jpg", "/images/interior-living.jpg"],
+    is_published: true,
+    is_featured: false,
+    created_at: "2026-11-24T10:00:00.000Z",
+    updated_at: "2026-11-24T10:00:00.000Z",
   },
 ];

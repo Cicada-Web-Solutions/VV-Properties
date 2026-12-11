@@ -10,9 +10,9 @@ import { getSiteSettings } from "@/lib/data/queries";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
 
 export const metadata: Metadata = {
-  title: "About Us",
+  title: "About Us · Real Estate Developer & Builder",
   description:
-    "Learn about V.V Properties in Saibaba Colony, Coimbatore — helping buyers discover residential plots, villas, houses, and commercial opportunities.",
+    "About V.V Properties in Saibaba Colony, Coimbatore — a real estate developer and turnkey builder delivering DTCP-approved residential plots, luxury villas, houses, and commercial spaces.",
   alternates: { canonical: "/about" },
 };
 

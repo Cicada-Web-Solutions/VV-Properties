@@ -1,0 +1,21 @@
+{
+  "name": "V.V Properties Admin",
+  "short_name": "VV Properties",
+  "description": "Real Estate Developer & Builder Portal for V.V Properties, Coimbatore",
+  "start_url": "/admin",
+  "display": "standalone",
+  "background_color": "#090D12",
+  "theme_color": "#38BDF8",
+  "icons": [
+    {
+      "src": "/assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

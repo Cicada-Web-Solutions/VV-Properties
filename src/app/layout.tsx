@@ -7,7 +7,11 @@ import { Preloader } from "@/components/animations/Preloader";
 import { ScrollProgress } from "@/components/navigation/ScrollProgress";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { LiveDataProvider } from "@/components/providers/LiveDataProvider";
-import { getSiteSettings } from "@/lib/data/queries";
+import {
+  getPublishedProperties,
+  getSiteCopy,
+  getSiteSettings,
+} from "@/lib/data/queries";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
 import { getCanonicalSiteUrl } from "@/lib/firebase/config";
 
@@ -22,29 +26,34 @@ const siteUrl = getCanonicalSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  manifest: "/manifest.webmanifest",
   title: {
-    default: "V.V Properties · Coimbatore Real Estate, Plots, Villas & Homes",
-    template: "%s · V.V Properties Coimbatore",
+    default:
+      "V.V Properties · Real Estate Developer & Builder in Coimbatore | Villas, Plots & Turnkey Homes",
+    template: "%s · V.V Properties | Real Estate Developer & Builder Coimbatore",
   },
   description:
-    "Discover residential plots, villas, independent houses, commercial properties, and land investment opportunities in Coimbatore, Tamil Nadu with V.V Properties.",
+    "V.V Properties is a trusted Real Estate Developer and Builder in Coimbatore, Tamil Nadu — developing DTCP-approved gated layouts, custom luxury villas, residential homes, commercial hubs, and turnkey construction projects.",
   keywords: [
     "V.V Properties",
-    "Coimbatore real estate",
-    "residential plots Coimbatore",
-    "villas in Coimbatore",
-    "houses for sale Coimbatore",
-    "land investment Tamil Nadu",
-    "Saibaba Colony real estate",
+    "Real Estate Developer in Coimbatore",
+    "Builders in Coimbatore",
+    "Villa Builders in Coimbatore",
+    "Turnkey Home Construction Coimbatore",
+    "DTCP Approved Plots Coimbatore",
+    "Luxury Villas Coimbatore",
+    "Property Developers Saibaba Colony",
+    "Residential Layouts Saravanampatti",
   ],
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: siteUrl,
     siteName: "V.V Properties",
-    title: "V.V Properties · Find a Place. Build Your Future.",
+    title:
+      "V.V Properties · Real Estate Developer & Builder in Coimbatore",
     description:
-      "Discover curated residential plots, villas, homes, and commercial real estate in Coimbatore, Tamil Nadu.",
+      "Trusted real estate developer and turnkey builder crafting planned residential layouts, luxury villas, and commercial spaces in Coimbatore, Tamil Nadu.",
     images: [
       {
         url: "/images/hero-villa.jpg",
@@ -56,9 +65,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "V.V Properties · Coimbatore Real Estate",
+    title: "V.V Properties · Real Estate Developer & Builder in Coimbatore",
     description:
-      "Discover properties and investment opportunities in the locations that matter.",
+      "Developed residential layouts, luxury villas, and custom turnkey construction across Coimbatore.",
     images: ["/images/hero-villa.jpg"],
   },
   alternates: {
@@ -67,10 +76,24 @@ export const metadata: Metadata = {
 };
 
 async function ChromeLoader({ children }: { children: React.ReactNode }) {
-  const settings = await getSiteSettings();
+  const [settings, siteCopy, propRes] = await Promise.all([
+    getSiteSettings(),
+    getSiteCopy(),
+    getPublishedProperties({ pageSize: 50 }),
+  ]);
+  const initialLocations = Array.from(
+    new Set(
+      propRes.properties
+        .map((p) => p.location?.trim())
+        .filter((loc): loc is string => Boolean(loc))
+    )
+  ).slice(0, 8);
+
   return (
-    <LiveDataProvider initialSettings={settings}>
-      <SiteChrome settings={settings}>{children}</SiteChrome>
+    <LiveDataProvider initialSettings={settings} initialCopy={siteCopy}>
+      <SiteChrome settings={settings} initialLocations={initialLocations}>
+        {children}
+      </SiteChrome>
     </LiveDataProvider>
   );
 }
@@ -82,10 +105,14 @@ export default function RootLayout({
 }>) {
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "RealEstateAgent",
+    "@type": ["HomeAndConstructionBusiness", "RealEstateAgent"],
     name: "V.V Properties",
+    description:
+      "Real Estate Developer and Builder specializing in DTCP & RERA-compliant residential layouts, custom villas, and turnkey commercial/residential construction in Coimbatore, Tamil Nadu.",
     url: siteUrl,
     image: `${siteUrl}/images/hero-villa.jpg`,
+    telephone: "+919994889221",
+    email: "vvpropertiesrealty@gmail.com",
     address: {
       "@type": "PostalAddress",
       streetAddress: "Gandhinagar, Saibaba Colony",
@@ -99,6 +126,7 @@ export default function RootLayout({
       latitude: 11.0337893,
       longitude: 76.9532122,
     },
+    areaServed: "Coimbatore, Tamil Nadu",
     openingHours: "Mo-Su 09:00-21:00",
     sameAs: [DEFAULT_SITE_SETTINGS.google_business_url],
   };

@@ -33,6 +33,16 @@ export interface PropertyImage {
   created_at?: string;
 }
 
+export type PropertyVideoSourceType = "youtube" | "instagram" | "url" | "uploaded";
+
+export interface PropertyVideo {
+  id: string;
+  title: string;
+  url: string;
+  source_type: PropertyVideoSourceType;
+  display_order?: number;
+}
+
 export interface Property {
   id: string;
   title: string;
@@ -59,9 +69,82 @@ export interface Property {
   longitude: number | null;
   cover_image_url: string | null;
   images?: PropertyImage[];
+  videos?: PropertyVideo[];
   is_demo?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  author_name: string;
+  images: string[];
+  is_published: boolean;
+  is_featured: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TicketPriority = "Low" | "Medium" | "High" | "Urgent";
+export type TicketStatus = "Open" | "In Progress" | "Closed";
+
+export interface SupportTicket {
+  id: string;
+  title: string;
+  description: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  created_by_email: string;
+  developer_notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SiteCopy {
+  hero_badge: string;
+  hero_title_line1: string;
+  hero_title_line2: string;
+  hero_subtitle: string;
+  hero_primary_cta: string;
+  hero_secondary_cta: string;
+  hero_location_pill: string;
+  reels_tag: string;
+  reels_title: string;
+  reels_subtitle: string;
+  intro_tag: string;
+  intro_title: string;
+  intro_lead: string;
+  intro_body: string;
+  services_tag: string;
+  services_title: string;
+  services_subtitle: string;
+  featured_tag: string;
+  featured_title: string;
+  why_tag: string;
+  why_title: string;
+  why_subtitle: string;
+  categories_tag: string;
+  categories_title: string;
+  categories_subtitle: string;
+  cta_tag: string;
+  cta_title: string;
+  cta_subtitle: string;
+  cta_button: string;
+  testimonials_tag: string;
+  testimonials_title: string;
+  contact_tag: string;
+  contact_title: string;
+  contact_subtitle: string;
+  footer_headline: string;
+  footer_about: string;
+  seo_title: string;
+  seo_description: string;
+  updated_at?: string;
 }
 
 export interface Reel {
@@ -190,8 +273,25 @@ export const PROPERTY_TYPES: PropertyType[] = [
 export const AVAILABILITY_STATUSES: AvailabilityStatus[] = [
   "Available",
   "Booked",
-  "Sold",
 ];
+
+export const TICKET_PRIORITIES: TicketPriority[] = [
+  "Low",
+  "Medium",
+  "High",
+  "Urgent",
+];
+
+export const TICKET_STATUSES: TicketStatus[] = [
+  "Open",
+  "In Progress",
+  "Closed",
+];
+
+export const ENQUIRY_NOTIFICATION_EMAILS = [
+  "paulvictor5233@gmail.com",
+  "sarnknth16@gmail.com",
+] as const;
 
 export const PRESET_AMENITIES: string[] = [
   "Blacktop Roads",

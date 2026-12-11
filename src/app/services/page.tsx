@@ -20,9 +20,9 @@ import { MagneticButton } from "@/components/animations/MagneticButton";
 import { ASSET_SECTORS, SERVICES_DATA, type ServiceItem } from "@/lib/data/services-data";
 
 export const metadata: Metadata = {
-  title: "Our Services",
+  title: "Construction & Development Services",
   description:
-    "Explore V.V Properties' full suite of real estate services in Coimbatore: Construction Services, Rent & Lease, DTCP & LPA Approvals, Legal Liaison, Deed Registration, and Property Management Consultancy.",
+    "Explore V.V Properties' real estate development and building services in Coimbatore: Turnkey Construction, DTCP & LPA Approvals, Legal Liaison, Deed Registration, Rent & Lease, and Property Management Consultancy.",
   alternates: { canonical: "/services" },
 };
 

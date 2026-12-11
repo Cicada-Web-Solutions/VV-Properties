@@ -971,18 +971,6 @@ export function AdminSettingsTab({
               </div>
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  X (Twitter) URL
-                </label>
-                <input
-                  value={settings.x_url}
-                  onChange={(e) =>
-                    setSettings({ ...settings, x_url: e.target.value })
-                  }
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
                   Google Maps Embed URL
                 </label>
                 <input

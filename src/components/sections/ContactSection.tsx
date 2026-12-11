@@ -9,16 +9,20 @@ import {
   InstagramIcon,
   LinkedInIcon,
   WhatsAppIcon,
-  XIcon,
+  YoutubeIcon,
 } from "@/components/ui/BrandIcons";
 import { buildWhatsAppUrl } from "@/lib/utils/format";
 import type { SiteSettings } from "@/types/database";
-import { useLiveSettings } from "@/components/providers/LiveDataProvider";
+import {
+  useLiveCopy,
+  useLiveSettings,
+} from "@/components/providers/LiveDataProvider";
 
 export function ContactSection({ settings }: { settings: SiteSettings }) {
   const liveSettings = useLiveSettings(settings);
+  const copy = useLiveCopy();
   const whatsappUrl = buildWhatsAppUrl(
-    liveSettings.whatsapp_number,
+    liveSettings.whatsapp_number?.trim() || "+919994889227",
     "Hello V.V Properties, I would like to enquire about properties in Coimbatore."
   );
 
@@ -52,10 +56,10 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
       isText: false,
     },
     {
-      label: "X",
-      href: liveSettings.x_url || "#contact",
-      icon: XIcon,
-      configured: Boolean(liveSettings.x_url),
+      label: "YouTube",
+      href: liveSettings.youtube_url || "#contact",
+      icon: YoutubeIcon,
+      configured: Boolean(liveSettings.youtube_url),
       isText: false,
     },
     {
@@ -76,17 +80,15 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 lg:gap-16 items-start">
           {/* Left Editorial Contact Details */}
           <ScrollReveal>
-            <span className="vv-tag">GET IN TOUCH</span>
+            <span className="vv-tag">{copy.contact_tag}</span>
             <TextReveal
               as="h2"
-              text={"Let's Find the Right\nProperty."}
-              highlightWords={["Property"]}
+              text={copy.contact_title}
+              highlightWords={["Property", "Project"]}
               className="mt-4 text-[32px] sm:text-[42px] lg:text-[50px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
             />
             <p className="mt-4 text-[16px] sm:text-[17px] leading-relaxed text-[#737373] max-w-md">
-              Share your preferred location, budget, and property type. Our
-              Coimbatore team will follow up with relevant options and site
-              visit timings.
+              {copy.contact_subtitle}
             </p>
 
             <div className="mt-8 space-y-4">

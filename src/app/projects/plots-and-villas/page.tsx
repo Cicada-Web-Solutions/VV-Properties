@@ -11,7 +11,7 @@ async function RedirectToPlots({
   if (searchParams) {
     await searchParams;
   }
-  return redirect("/projects/plots");
+  return redirect("/properties");
 }
 
 export default function LegacyPlotsAndVillasRedirect({

@@ -10,7 +10,10 @@ import { ImageReveal } from "@/components/animations/ImageReveal";
 import { MagneticButton } from "@/components/animations/MagneticButton";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
-import { useLiveSettings } from "@/components/providers/LiveDataProvider";
+import {
+  useLiveCopy,
+  useLiveSettings,
+} from "@/components/providers/LiveDataProvider";
 import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 const FALLBACK_HERO_IMAGES = [
@@ -26,6 +29,7 @@ const FALLBACK_HERO_IMAGES = [
 export function HeroSection({ settings }: { settings: SiteSettings }) {
   const copyRef = useRef<HTMLDivElement>(null);
   const liveSettings = useLiveSettings(settings);
+  const copy = useLiveCopy();
 
   const slides =
     liveSettings.hero_images && liveSettings.hero_images.filter(Boolean).length > 0
@@ -134,14 +138,14 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               data-hero-stagger
               className="text-[13px] sm:text-[14px] font-medium uppercase tracking-[0.14em] text-[#737373]"
             >
-              V.V PROPERTIES · COIMBATORE
+              {copy.hero_badge}
             </p>
 
             <TextReveal
               as="h1"
               immediate
-              text={"Find a Place.\nBuild Your Future."}
-              highlightWords={["Future"]}
+              text={`${copy.hero_title_line1}\n${copy.hero_title_line2}`}
+              highlightWords={["Future", "Legacy"]}
               className="mt-4 text-[40px] sm:text-[54px] xl:text-[68px] font-medium leading-[1.06] tracking-[-0.03em] text-[#111111]"
             />
 
@@ -149,8 +153,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               data-hero-stagger
               className="mt-5 text-[17px] sm:text-[18px] leading-[1.6] text-[#737373] max-w-[34rem]"
             >
-              Discover properties and investment opportunities in the locations
-              that matter.
+              {copy.hero_subtitle}
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -163,11 +166,11 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                 variant="white-arrow"
                 showArrowCircle
               >
-                Explore Properties
+                {copy.hero_primary_cta}
               </MagneticButton>
 
               <MagneticButton href="/contact" variant="dark">
-                Talk to Our Team
+                {copy.hero_secondary_cta}
               </MagneticButton>
             </div>
           </div>

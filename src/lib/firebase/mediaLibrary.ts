@@ -24,6 +24,7 @@ export interface MediaUsageRef {
     | "properties"
     | "reels"
     | "testimonials"
+    | "blogs"
     | "system_settings"
     | "users";
   docId: string;
@@ -229,6 +230,7 @@ export async function fetchMediaAndStorageStats(): Promise<{
     reelsSnap,
     enqSnap,
     testimonialsSnap,
+    blogsSnap,
     logsSnap,
     settingsSnap,
     usersSnap,
@@ -240,6 +242,7 @@ export async function fetchMediaAndStorageStats(): Promise<{
     getDocs(collection(db, "reels")).catch(() => null),
     getDocs(collection(db, "enquiries")).catch(() => null),
     getDocs(collection(db, "testimonials")).catch(() => null),
+    getDocs(collection(db, "blogs")).catch(() => null),
     getDocs(collection(db, "activity_logs")).catch(() => null),
     getDocs(collection(db, "system_settings")).catch(() => null),
     getDocs(collection(db, "users")).catch(() => null),
@@ -273,6 +276,29 @@ export async function fetchMediaAndStorageStats(): Promise<{
         })
       );
     }
+    if (Array.isArray(data.videos)) {
+      data.videos.forEach((v: { url?: string }) =>
+        addUsage(usageMap, v?.url, {
+          collection: "properties",
+          docId: d.id,
+          label: `Property Video: ${title}`,
+        })
+      );
+    }
+  });
+
+  blogsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    const title = String(data.title || d.id);
+    if (Array.isArray(data.images)) {
+      data.images.forEach((u: unknown) =>
+        addUsage(usageMap, u, {
+          collection: "blogs",
+          docId: d.id,
+          label: `Blog: ${title}`,
+        })
+      );
+    }
   });
 
   reelsSnap?.docs.forEach((d) => {
@@ -301,6 +327,24 @@ export async function fetchMediaAndStorageStats(): Promise<{
   });
 
   settingsSnap?.docs.forEach((d) => {
+    if (d.id === "blogs_store") {
+      const posts = Array.isArray(d.data().items)
+        ? d.data().items
+        : d.data().posts;
+      if (Array.isArray(posts)) {
+        posts.forEach((post: { id?: string; title?: string; images?: unknown[] }) => {
+          const bTitle = String(post?.title || post?.id || "Blog Post");
+          post?.images?.forEach((u) =>
+            addUsage(usageMap, u, {
+              collection: "blogs",
+              docId: String(post?.id || "blogs_store"),
+              label: `Blog: ${bTitle}`,
+            })
+          );
+        });
+      }
+      return;
+    }
     if (d.id !== "global") return;
     const data = d.data();
     addUsage(usageMap, data.logo_url || data.logoUrl, {
@@ -606,6 +650,41 @@ export async function replaceMediaReferencesEverywhere(
   });
 
   settingsSnap?.docs.forEach((d) => {
+    if (d.id === "blogs_store") {
+      const bData = d.data();
+      const rawKey = Array.isArray(bData.items)
+        ? "items"
+        : Array.isArray(bData.posts)
+        ? "posts"
+        : null;
+      if (!rawKey) return;
+      const list = bData[rawKey] as Array<Record<string, unknown>>;
+      let listChanged = false;
+      const nextList = list.map((post) => {
+        if (!Array.isArray(post.images)) return post;
+        let imgsChanged = false;
+        const nextImgs = post.images.map((u: unknown) => {
+          if (matchesTargetUrl(u, matchMediaId, trimmedOld)) {
+            imgsChanged = true;
+            return newUrl;
+          }
+          return u;
+        });
+        if (!imgsChanged) return post;
+        listChanged = true;
+        return { ...post, images: nextImgs };
+      });
+      if (listChanged) {
+        updatedCount++;
+        updates.push(
+          updateDoc(doc(db, "system_settings", "blogs_store"), {
+            [rawKey]: nextList,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+      return;
+    }
     if (d.id !== "global") return;
     const data = d.data();
     const patch: DocumentData = {};
@@ -749,4 +828,55 @@ export async function deleteMediaLibraryItem(id: string): Promise<void> {
   if (!db) throw new Error("Firestore is not configured.");
   await deleteDoc(doc(db, "media_library", id));
   void adminLogs.append("MEDIA_DELETED", `Deleted media_library/${id}`);
+}
+
+/**
+ * Automatically deletes any uploaded Firebase `media_library` assets that are
+ * referenced nowhere across Properties, Blogs, Reels, Testimonials, Hero/Logo,
+ * or Admin Profiles — skipping newly uploaded files within `graceMs` (default 5 min)
+ * so drafts currently being composed are never accidentally wiped.
+ */
+export async function autoPruneUnusedMedia(options?: {
+  graceMs?: number;
+}): Promise<{ deletedCount: number; freedBytes: number }> {
+  if (!isFirebaseConfigured) return { deletedCount: 0, freedBytes: 0 };
+  const graceMs = options?.graceMs ?? 5 * 60 * 1000;
+  const cutoff = Date.now() - graceMs;
+
+  const { mediaItems } = await fetchMediaAndStorageStats();
+  const candidates = mediaItems.filter((item) => {
+    if (!item.isUnused) return false;
+    const createdMs = new Date(item.createdAt).getTime();
+    return Number.isFinite(createdMs) ? createdMs < cutoff : true;
+  });
+
+  if (candidates.length === 0) {
+    return { deletedCount: 0, freedBytes: 0 };
+  }
+
+  let freedBytes = 0;
+  let deletedCount = 0;
+  const { db } = getFirebaseServices();
+  if (!db) return { deletedCount: 0, freedBytes: 0 };
+
+  for (const item of candidates) {
+    try {
+      await deleteDoc(doc(db, "media_library", item.id));
+      deletedCount++;
+      freedBytes += item.sizeBytes;
+    } catch {
+      // Stop if non-super-admin lacks delete permission
+    }
+  }
+
+  if (deletedCount > 0) {
+    void adminLogs.append(
+      "AUTO_PRUNE_UNUSED_MEDIA",
+      `Auto-deleted ${deletedCount} unused image(s), freed ${formatStorageBytes(
+        freedBytes
+      )}`
+    );
+  }
+
+  return { deletedCount, freedBytes };
 }

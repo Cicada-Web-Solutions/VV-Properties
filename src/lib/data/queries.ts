@@ -17,20 +17,26 @@ import {
   isFirebaseConfigured,
 } from "@/lib/firebase/config";
 import {
+  mapFirestoreBlog,
   mapFirestoreProperty,
   mapFirestoreReel,
   mapFirestoreSettings,
+  mapFirestoreSiteCopy,
   mapFirestoreTestimonial,
 } from "@/lib/firebase/repository";
 import {
+  type BlogPost,
   type Property,
   type PropertyFilterParams,
   type Reel,
+  type SiteCopy,
   type SiteSettings,
   type Testimonial,
 } from "@/types/database";
 import {
+  DEFAULT_SITE_COPY,
   DEFAULT_SITE_SETTINGS,
+  DEMO_BLOGS,
   DEMO_PROPERTIES,
   DEMO_REELS,
 } from "./demo-data";
@@ -315,4 +321,102 @@ export async function getPublishedTestimonials(): Promise<Testimonial[]> {
   } catch {
     return [];
   }
+}
+
+export const getSiteCopy = cache(async (): Promise<SiteCopy> => {
+  if (!isFirebaseConfigured) {
+    return DEFAULT_SITE_COPY;
+  }
+
+  await connection();
+
+  try {
+    const { db } = getFirebaseServices();
+    if (!db) return DEFAULT_SITE_COPY;
+
+    const snap = await getDoc(doc(db, "system_settings", "copy")).catch(
+      () => null
+    );
+    if (!snap || !snap.exists()) return DEFAULT_SITE_COPY;
+    return mapFirestoreSiteCopy(snap.data());
+  } catch {
+    return DEFAULT_SITE_COPY;
+  }
+});
+
+export async function getPublishedBlogs(): Promise<{
+  blogs: BlogPost[];
+  usingDemoData: boolean;
+}> {
+  if (!isFirebaseConfigured) {
+    return {
+      blogs: DEMO_BLOGS.filter((b) => b.is_published),
+      usingDemoData: true,
+    };
+  }
+
+  await connection();
+
+  try {
+    const { db } = getFirebaseServices();
+    if (!db) {
+      return {
+        blogs: DEMO_BLOGS.filter((b) => b.is_published),
+        usingDemoData: true,
+      };
+    }
+
+    const [primarySnap, fallbackSnap] = await Promise.all([
+      getDocs(
+        query(collection(db, "blogs"), where("is_published", "==", true))
+      ).catch(() => null),
+      getDoc(doc(db, "system_settings", "blogs_store")).catch(() => null),
+    ]);
+
+    const primaryBlogs = primarySnap
+      ? primarySnap.docs.map((d) => mapFirestoreBlog(d.id, d.data()))
+      : [];
+    const fallbackItems =
+      fallbackSnap?.exists() && Array.isArray(fallbackSnap.data().items)
+        ? (fallbackSnap.data().items as Array<Record<string, unknown>>)
+        : [];
+    const fallbackBlogs = fallbackItems.map((item) =>
+      mapFirestoreBlog(String(item.id || ""), item)
+    );
+
+    const merged = new Map<string, BlogPost>();
+    [...fallbackBlogs, ...primaryBlogs]
+      .filter((b) => b.is_published && b.id)
+      .forEach((b) => merged.set(b.id, b));
+
+    const blogs = Array.from(merged.values()).sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    if (blogs.length === 0 && !(await hasLiveFirebaseDatabase(db))) {
+      return {
+        blogs: DEMO_BLOGS.filter((b) => b.is_published),
+        usingDemoData: true,
+      };
+    }
+
+    return { blogs, usingDemoData: false };
+  } catch {
+    return {
+      blogs: DEMO_BLOGS.filter((b) => b.is_published),
+      usingDemoData: true,
+    };
+  }
+}
+
+export async function getBlogBySlug(slug: string): Promise<BlogPost | null> {
+  const { blogs } = await getPublishedBlogs();
+  const normalized = slug.trim().toLowerCase();
+  return (
+    blogs.find(
+      (b) =>
+        b.slug.toLowerCase() === normalized || b.id.toLowerCase() === normalized
+    ) || null
+  );
 }

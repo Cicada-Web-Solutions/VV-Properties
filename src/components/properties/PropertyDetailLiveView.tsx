@@ -5,10 +5,12 @@ import {
   ArrowLeft,
   Check,
   Compass,
+  ExternalLink,
   MapPin,
   Maximize2,
   Navigation,
   ShieldCheck,
+  Video,
 } from "lucide-react";
 import { PropertyGallery } from "@/components/properties/PropertyGallery";
 import { PropertyCard } from "@/components/properties/PropertyCard";
@@ -20,7 +22,12 @@ import {
   useLivePropertyBySlug,
   useLiveSettings,
 } from "@/components/providers/LiveDataProvider";
-import { formatArea, formatPropertyPrice } from "@/lib/utils/format";
+import {
+  formatArea,
+  formatPropertyPrice,
+  getInstagramEmbedUrl,
+  getYouTubeEmbedUrl,
+} from "@/lib/utils/format";
 import type { Property, SiteSettings } from "@/types/database";
 
 export function PropertyDetailLiveView({
@@ -266,21 +273,127 @@ export function PropertyDetailLiveView({
               )}
             </div>
 
-            {/* Precise Location Summary (without disclosing map pins) */}
-            <div className="rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] p-6 flex items-start gap-3.5">
-              <MapPin className="h-5 w-5 text-[#0284C7] shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-base font-semibold text-[#111111]">
-                  Area &amp; Neighbourhood
-                </h3>
-                <p className="mt-1 text-[15px] text-[#737373]">
-                  {property.location}
-                  {property.micro_location
-                    ? ` · ${property.micro_location}`
-                    : ""}
-                  . Request a guided site visit via the enquiry form to inspect
-                  the exact plot and surroundings with our team.
-                </p>
+            {/* Property Videos */}
+            {property.videos && property.videos.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <Video className="h-5 w-5 text-[#0284C7]" />
+                  <h2 className="text-2xl font-medium tracking-[-0.02em] text-[#111111]">
+                    Property Video Tours
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {property.videos.map((vid, idx) => {
+                    const ytEmbed =
+                      vid.source_type === "youtube"
+                        ? getYouTubeEmbedUrl(vid.url)
+                        : getYouTubeEmbedUrl(vid.url);
+                    const igEmbed =
+                      vid.source_type === "instagram" || !ytEmbed
+                        ? getInstagramEmbedUrl(vid.url)
+                        : null;
+                    const isDirectClip =
+                      !ytEmbed &&
+                      !igEmbed &&
+                      (vid.source_type === "uploaded" ||
+                        /\.(mp4|webm|mov|m4v)(\?|$)/i.test(vid.url) ||
+                        vid.url.startsWith("/api/media/"));
+
+                    return (
+                      <div
+                        key={vid.id || `${vid.url}-${idx}`}
+                        className="rounded-[22px] border border-[#E2E8F0] bg-[#F4F7FA] overflow-hidden"
+                      >
+                        <div className="aspect-video w-full bg-[#090D12] relative">
+                          {ytEmbed ? (
+                            <iframe
+                              title={vid.title || `${property.title} Video ${idx + 1}`}
+                              src={ytEmbed}
+                              className="h-full w-full border-0"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                              loading="lazy"
+                            />
+                          ) : igEmbed ? (
+                            <iframe
+                              title={vid.title || `${property.title} Instagram Reel`}
+                              src={igEmbed}
+                              className="h-full w-full border-0 bg-white"
+                              loading="lazy"
+                            />
+                          ) : isDirectClip ? (
+                            <video
+                              src={vid.url}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="h-full w-full flex flex-col items-center justify-center p-5 text-center text-white space-y-2">
+                              <Video className="h-7 w-7 text-[#38BDF8]" />
+                              <p className="text-sm font-medium">
+                                {vid.title || `Video Walkthrough ${idx + 1}`}
+                              </p>
+                              <a
+                                href={vid.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#38BDF8] text-[#090D12] px-4 py-1.5 text-xs font-semibold hover:bg-white transition-colors"
+                              >
+                                Watch Video <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-[#111111] truncate">
+                            {vid.title || `Video Tour ${idx + 1}`}
+                          </p>
+                          <a
+                            href={vid.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] hover:underline shrink-0"
+                          >
+                            Open <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Area & Neighbourhood General Location Map */}
+            <div className="rounded-[24px] bg-[#F4F7FA] border border-[#E2E8F0] overflow-hidden">
+              <div className="p-6 flex items-start gap-3.5">
+                <MapPin className="h-5 w-5 text-[#0284C7] shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-base font-semibold text-[#111111]">
+                    Area &amp; Neighbourhood
+                  </h3>
+                  <p className="mt-1 text-[15px] text-[#737373]">
+                    {property.location}
+                    {property.micro_location
+                      ? ` · ${property.micro_location}`
+                      : ""}
+                    . Request a guided site visit via the enquiry form to
+                    inspect the exact plot and surroundings with our team.
+                  </p>
+                </div>
+              </div>
+              <div className="border-t border-[#E2E8F0] bg-white">
+                <iframe
+                  title={`${property.location} General Location Map`}
+                  src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                    `${property.location}, Coimbatore, Tamil Nadu`
+                  )}&z=14&output=embed`}
+                  className="w-full h-[280px] sm:h-[320px] border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
               </div>
             </div>
           </ScrollReveal>

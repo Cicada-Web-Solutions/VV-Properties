@@ -59,6 +59,30 @@ export function getInstagramEmbedUrl(url: string | null | undefined): string | n
   }
 }
 
+export function getYouTubeEmbedUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    let videoId: string | null = null;
+    if (host === "youtu.be") {
+      videoId = parsed.pathname.slice(1).split("/")[0] || null;
+    } else if (host.includes("youtube.com")) {
+      if (parsed.pathname.startsWith("/shorts/")) {
+        videoId = parsed.pathname.split("/")[2] || null;
+      } else if (parsed.pathname.startsWith("/embed/")) {
+        videoId = parsed.pathname.split("/")[2] || null;
+      } else {
+        videoId = parsed.searchParams.get("v");
+      }
+    }
+    if (!videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
+    return `https://www.youtube.com/embed/${videoId}`;
+  } catch {
+    return null;
+  }
+}
+
 export function buildWhatsAppUrl(phoneNumber: string | null | undefined, message: string): string | null {
   const digits = (phoneNumber || "").replace(/[^\d]/g, "");
   if (!digits) return null;

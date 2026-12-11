@@ -12,8 +12,10 @@ import {
 import { adminLogs, downloadTextFile } from "@/lib/firebase/logs";
 
 export function AdminLogsTab({
+  canDelete = true,
   onCleared,
 }: {
+  canDelete?: boolean;
   onCleared?: () => Promise<void> | void;
 }) {
   const [lines, setLines] = useState<string[]>([]);
@@ -160,19 +162,21 @@ export function AdminLogsTab({
             <span>Export (.txt)</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleDeleteAll}
-            disabled={clearing || lines.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
-          >
-            {clearing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5" />
-            )}
-            <span>Delete Logs</span>
-          </button>
+          {canDelete && (
+            <button
+              type="button"
+              onClick={handleDeleteAll}
+              disabled={clearing || lines.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
+            >
+              {clearing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              <span>Delete Logs</span>
+            </button>
+          )}
         </div>
       </div>
 

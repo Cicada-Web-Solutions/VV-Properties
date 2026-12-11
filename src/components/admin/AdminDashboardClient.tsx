@@ -8,6 +8,8 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  BellRing,
+  BookOpen,
   Building2,
   Clock,
   Database,
@@ -21,6 +23,7 @@ import {
   HardDrive,
   Images,
   LayoutDashboard,
+  LifeBuoy,
   Loader2,
   LogOut,
   MessageCircle,
@@ -32,12 +35,14 @@ import {
   Settings,
   Star,
   Trash2,
+  Type,
   Upload,
   X,
 } from "lucide-react";
 import { signOutAdmin } from "@/lib/firebase/auth";
 import { firebaseRepo } from "@/lib/firebase/repository";
 import { previewStore } from "@/lib/firebase/previewStore";
+import { DEFAULT_SITE_COPY } from "@/lib/data/demo-data";
 import {
   shouldBypassImageOptimizer,
   uploadMediaAsset,
@@ -48,6 +53,7 @@ import {
   type GoogleReviewsPayload,
 } from "@/lib/data/google-reviews";
 import {
+  autoPruneUnusedMedia,
   deleteMediaLibraryItem,
   fetchMediaAndStorageStats,
   formatStorageBytes,
@@ -57,14 +63,18 @@ import {
   type StorageUsageStats,
 } from "@/lib/firebase/mediaLibrary";
 import {
+  ENQUIRY_NOTIFICATION_EMAILS,
   ENQUIRY_STATUSES,
   type AdminRole,
+  type BlogPost,
   type Enquiry,
   type EnquiryStatus,
   type HeroBannerItem,
   type Property,
   type Reel,
+  type SiteCopy,
   type SiteSettings,
+  type SupportTicket,
   type Testimonial,
 } from "@/types/database";
 import {
@@ -78,6 +88,9 @@ import { TestimonialEditorModal } from "./TestimonialEditorModal";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { AdminLogsTab } from "./AdminLogsTab";
 import { AdminStorageTab } from "./AdminStorageTab";
+import { AdminBlogsTab } from "./AdminBlogsTab";
+import { AdminCopyTab } from "./AdminCopyTab";
+import { AdminTicketsTab } from "./AdminTicketsTab";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
@@ -88,16 +101,22 @@ interface AdminDashboardClientProps {
   initialReels: Reel[];
   initialEnquiries: Enquiry[];
   initialTestimonials: Testimonial[];
+  initialBlogs?: BlogPost[];
+  initialTickets?: SupportTicket[];
   initialSettings: SiteSettings;
+  initialSiteCopy?: SiteCopy;
 }
 
 type AdminTab =
   | "overview"
   | "hero"
   | "properties"
+  | "blogs"
   | "reels"
   | "testimonials"
   | "enquiries"
+  | "copy"
+  | "tickets"
   | "storage"
   | "logs"
   | "settings";
@@ -138,9 +157,17 @@ export function AdminDashboardClient({
   initialReels,
   initialEnquiries,
   initialTestimonials,
+  initialBlogs = [],
+  initialTickets = [],
   initialSettings,
+  initialSiteCopy = DEFAULT_SITE_COPY,
 }: AdminDashboardClientProps) {
   const router = useRouter();
+  const canDelete = adminRole === "super_admin";
+  const isNotificationRecipient = (ENQUIRY_NOTIFICATION_EMAILS as readonly string[]).includes(
+    adminEmail.trim().toLowerCase()
+  );
+
   const [tab, setTab] = useState<AdminTab>(() => {
     if (typeof window === "undefined") return "overview";
     const param = new URLSearchParams(window.location.search).get("tab");
@@ -148,9 +175,12 @@ export function AdminDashboardClient({
       param === "overview" ||
       param === "hero" ||
       param === "properties" ||
+      param === "blogs" ||
       param === "reels" ||
       param === "testimonials" ||
       param === "enquiries" ||
+      param === "copy" ||
+      param === "tickets" ||
       param === "storage" ||
       param === "logs" ||
       param === "settings"
@@ -169,7 +199,19 @@ export function AdminDashboardClient({
   const [enquiries, setEnquiries] = useState<Enquiry[]>(initialEnquiries);
   const [testimonials, setTestimonials] =
     useState<Testimonial[]>(initialTestimonials);
+  const [blogs, setBlogs] = useState<BlogPost[]>(initialBlogs);
+  const [tickets, setTickets] = useState<SupportTicket[]>(initialTickets);
+  const [siteCopy, setSiteCopy] = useState<SiteCopy>(initialSiteCopy);
   const [settings, setSettingsState] = useState<SiteSettings>(initialSettings);
+  const [pushPermission, setPushPermission] = useState<string>(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported"
+  );
+  const [liveEnquiryAlert, setLiveEnquiryAlert] = useState<Enquiry | null>(null);
+  const knownEnquiryIdsRef = useRef<Set<string>>(
+    new Set(initialEnquiries.map((e) => e.id))
+  );
   const settingsDirtyRef = useRef(false);
 
   const setSettings: React.Dispatch<React.SetStateAction<SiteSettings>> =
@@ -284,12 +326,70 @@ export function AdminDashboardClient({
     }
   }, []);
 
+  // Register PWA service worker for Paul & Sarankanth mobile/browser notifications
+  useEffect(() => {
+    if (
+      isNotificationRecipient &&
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator
+    ) {
+      void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, [isNotificationRecipient]);
+
+  const enableMobileNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setPushPermission(perm);
+  };
+
   // Live Firestore subscriptions for Admin Dashboard (cross-device sync + live enquiries)
   useEffect(() => {
     const unsub = firebaseRepo.subscribeAdminData({
       onProperties: setProperties,
       onReels: setReels,
-      onEnquiries: setEnquiries,
+      onBlogs: setBlogs,
+      onTickets: setTickets,
+      onSiteCopy: setSiteCopy,
+      onEnquiries: (nextList) => {
+        setEnquiries(nextList);
+        const unseen = nextList.find(
+          (item) => !knownEnquiryIdsRef.current.has(item.id)
+        );
+        if (unseen) {
+          knownEnquiryIdsRef.current.add(unseen.id);
+          if (isNotificationRecipient) {
+            setLiveEnquiryAlert(unseen);
+            if (
+              typeof window !== "undefined" &&
+              "Notification" in window &&
+              Notification.permission === "granted"
+            ) {
+              const title = `New Enquiry: ${unseen.name}`;
+              const body = `${unseen.phone}${
+                unseen.property_title ? ` · ${unseen.property_title}` : ""
+              }\n${unseen.message}`;
+              if ("serviceWorker" in navigator) {
+                void navigator.serviceWorker.ready
+                  .then((reg) =>
+                    reg.showNotification(title, {
+                      body,
+                      icon: "/assets/logo.png",
+                      badge: "/assets/logo.png",
+                      data: { url: "/admin?tab=enquiries" },
+                    })
+                  )
+                  .catch(() => {
+                    new Notification(title, { body, icon: "/assets/logo.png" });
+                  });
+              } else {
+                new Notification(title, { body, icon: "/assets/logo.png" });
+              }
+            }
+          }
+        }
+        nextList.forEach((item) => knownEnquiryIdsRef.current.add(item.id));
+      },
       onTestimonials: setTestimonials,
       onSettings: (nextSettings) => {
         if (!settingsDirtyRef.current) {
@@ -299,22 +399,35 @@ export function AdminDashboardClient({
       onPermissionDenied: setPermissionDenied,
     });
     return () => unsub();
-  }, []);
+  }, [isNotificationRecipient]);
 
   useEffect(() => {
     let active = true;
     void fetchMediaAndStorageStats()
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         setMediaItems(res.mediaItems);
         setSiteMediaItems(res.siteMediaItems);
         setStorageStats(res.stats);
+        if (canDelete && res.stats.unusedMediaCount > 0) {
+          const pruned = await autoPruneUnusedMedia({
+            graceMs: 5 * 60 * 1000,
+          }).catch(() => ({ deletedCount: 0, freedBytes: 0 }));
+          if (active && pruned.deletedCount > 0) {
+            const refreshed = await fetchMediaAndStorageStats().catch(() => null);
+            if (active && refreshed) {
+              setMediaItems(refreshed.mediaItems);
+              setSiteMediaItems(refreshed.siteMediaItems);
+              setStorageStats(refreshed.stats);
+            }
+          }
+        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [canDelete]);
 
   const refreshData = async () => {
     setActionError(null);
@@ -327,6 +440,9 @@ export function AdminDashboardClient({
       setReels(data.reels);
       setEnquiries(data.enquiries);
       setTestimonials(data.testimonials);
+      setBlogs(data.blogs);
+      setTickets(data.tickets);
+      setSiteCopy(data.siteCopy);
       settingsDirtyRef.current = false;
       setSettingsState(data.settings);
       setPermissionDenied(Boolean(data.permissionDenied));
@@ -341,9 +457,10 @@ export function AdminDashboardClient({
   };
 
   const handleClearAllStorage = async () => {
+    if (!canDelete) return;
     if (
       !confirm(
-        "WARNING: This will erase ALL stored data — uploaded media library photos, properties, reels, testimonials, enquiries, analytics visits, activity logs, and custom site settings. Continue?"
+        "WARNING: This will erase ALL stored data — uploaded media library photos, properties, reels, blogs, tickets, testimonials, enquiries, activity logs, and custom site settings. Continue?"
       )
     ) {
       return;
@@ -380,7 +497,13 @@ export function AdminDashboardClient({
   };
 
   const deleteProperty = async (id: string) => {
-    if (!confirm("Delete this property permanently?")) return;
+    if (!canDelete) return;
+    if (
+      !confirm(
+        "Delete this property and automatically remove its unused uploaded images?"
+      )
+    )
+      return;
     setBusyId(id);
     setActionError(null);
     try {
@@ -427,6 +550,7 @@ export function AdminDashboardClient({
   };
 
   const deleteReel = async (id: string) => {
+    if (!canDelete) return;
     if (!confirm("Delete this reel?")) return;
     setBusyId(id);
     setActionError(null);
@@ -493,6 +617,7 @@ export function AdminDashboardClient({
   };
 
   const deleteTestimonial = async (id: string) => {
+    if (!canDelete) return;
     if (!confirm("Delete this testimonial permanently?")) return;
     setBusyId(id);
     setActionError(null);
@@ -528,6 +653,7 @@ export function AdminDashboardClient({
   };
 
   const deleteEnquiry = async (id: string) => {
+    if (!canDelete) return;
     if (!confirm("Delete this enquiry?")) return;
     setBusyId(id);
     setActionError(null);
@@ -543,6 +669,7 @@ export function AdminDashboardClient({
   };
 
   const deleteAllEnquiries = async () => {
+    if (!canDelete) return;
     if (
       !confirm(
         `Delete all ${enquiries.length} enquiries permanently? Consider exporting first.`
@@ -798,6 +925,7 @@ export function AdminDashboardClient({
   };
 
   const handleDeleteMediaItem = async (item: MediaLibraryItem) => {
+    if (!canDelete) return;
     if (
       !confirm(
         `Delete "${item.fileName}" permanently from Firebase? Any slide or property referencing it will lose the image.`
@@ -882,10 +1010,10 @@ export function AdminDashboardClient({
     available: properties.filter((p) => p.availability_status === "Available")
       .length,
     booked: properties.filter((p) => p.availability_status === "Booked").length,
-    sold: properties.filter((p) => p.availability_status === "Sold").length,
     featured: properties.filter((p) => p.is_featured).length,
     enquiries: enquiries.length,
     newEnquiries: enquiries.filter((e) => e.status === "New").length,
+    openTickets: tickets.filter((t) => t.status !== "Closed").length,
   };
 
   const navItems: {
@@ -896,9 +1024,12 @@ export function AdminDashboardClient({
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "hero", label: "Hero Carousel", icon: Images },
     { id: "properties", label: "Properties", icon: Building2 },
+    { id: "blogs", label: "Blogs", icon: BookOpen },
     { id: "reels", label: "Reels & Tours", icon: Film },
     { id: "testimonials", label: "Testimonials", icon: Star },
     { id: "enquiries", label: "Enquiries", icon: MessageSquare },
+    { id: "copy", label: "Copy", icon: Type },
+    { id: "tickets", label: "Tickets", icon: LifeBuoy },
     { id: "storage", label: "Storage", icon: HardDrive },
     { id: "logs", label: "Logs", icon: FileText },
     { id: "settings", label: "Settings", icon: Settings },
@@ -969,6 +1100,14 @@ export function AdminDashboardClient({
                       {storageStats.unusedMediaCount}
                     </span>
                   )}
+                  {item.id === "tickets" && stats.openTickets > 0 && (
+                    <span
+                      title="Open support tickets"
+                      className="ml-auto rounded-full bg-[#38BDF8] text-[#090D12] px-2 py-0.5 text-[11px] font-semibold"
+                    >
+                      {stats.openTickets}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1006,6 +1145,60 @@ export function AdminDashboardClient({
 
       {/* Main Content */}
       <div className="flex-1 p-5 sm:p-8 lg:p-10 max-w-7xl">
+        {isNotificationRecipient && pushPermission === "default" && (
+          <div className="mb-5 rounded-2xl border border-[#38BDF8]/60 bg-[#E0F2FE] px-4 py-3 text-xs sm:text-sm text-[#090D12] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <BellRing className="h-4 w-4 text-[#0284C7] shrink-0" />
+              <span>
+                Enable instant mobile &amp; browser alerts for new customer
+                enquiries ({adminEmail}).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void enableMobileNotifications()}
+              className="rounded-full bg-[#090D12] text-white px-4 py-1.5 text-xs font-medium hover:bg-[#0284C7] transition-colors"
+            >
+              Enable Alerts
+            </button>
+          </div>
+        )}
+
+        {liveEnquiryAlert && (
+          <div className="mb-5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <BellRing className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>
+                <strong>New Enquiry:</strong> {liveEnquiryAlert.name} (
+                {liveEnquiryAlert.phone})
+                {liveEnquiryAlert.property_title
+                  ? ` — ${liveEnquiryAlert.property_title}`
+                  : ""}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("enquiries");
+                  setLiveEnquiryAlert(null);
+                }}
+                className="rounded-full bg-emerald-600 text-white px-3 py-1 text-xs font-medium"
+              >
+                View
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiveEnquiryAlert(null)}
+                aria-label="Dismiss notification"
+                className="text-emerald-700 hover:text-emerald-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {actionError && (
           <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
@@ -1075,11 +1268,10 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
                 { label: "Total Properties", val: stats.total },
                 { label: "Available", val: stats.available },
-                { label: "Sold", val: stats.sold },
                 { label: "Featured", val: stats.featured },
                 { label: "Total Enquiries", val: stats.enquiries },
               ].map((card) => (
@@ -1123,19 +1315,21 @@ export function AdminDashboardClient({
                     />
                     <span>Recalculate</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleClearAllStorage}
-                    disabled={clearingStorage}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-                  >
-                    {clearingStorage ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                    <span>Clear Everything</span>
-                  </button>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllStorage}
+                      disabled={clearingStorage}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+                    >
+                      {clearingStorage ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                      <span>Clear Everything</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1349,15 +1543,17 @@ export function AdminDashboardClient({
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Edit</span>
                         </button>
-                        <button
-                          type="button"
-                          disabled={busyId === p.id}
-                          onClick={() => void deleteProperty(p.id)}
-                          aria-label={`Delete ${p.title}`}
-                          className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            onClick={() => void deleteProperty(p.id)}
+                            aria-label={`Delete ${p.title}`}
+                            className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1431,14 +1627,16 @@ export function AdminDashboardClient({
                     >
                       Edit
                     </button>
-                    <button
-                      type="button"
-                      disabled={busyId === r.id}
-                      onClick={() => void deleteReel(r.id)}
-                      className="rounded-xl border border-red-200 text-red-600 px-3 py-2 text-xs font-medium hover:bg-red-50"
-                    >
-                      Delete
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void deleteReel(r.id)}
+                        className="rounded-xl border border-red-200 text-red-600 px-3 py-2 text-xs font-medium hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1709,15 +1907,17 @@ export function AdminDashboardClient({
                         <Pencil className="h-3.5 w-3.5" />
                         <span>Edit</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={busyId === t.id}
-                        onClick={() => void deleteTestimonial(t.id)}
-                        aria-label={`Delete testimonial by ${t.author_name}`}
-                        className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => void deleteTestimonial(t.id)}
+                          aria-label={`Delete testimonial by ${t.author_name}`}
+                          className="ml-auto inline-flex items-center justify-center rounded-lg border border-red-200 text-red-600 p-1.5 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1768,17 +1968,19 @@ export function AdminDashboardClient({
                   <Download className="h-3.5 w-3.5" />
                   <span>Export (.csv)</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void deleteAllEnquiries()}
-                  disabled={
-                    enquiries.length === 0 || busyId === "all-enquiries"
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Delete All</span>
-                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => void deleteAllEnquiries()}
+                    disabled={
+                      enquiries.length === 0 || busyId === "all-enquiries"
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white text-red-600 px-4 py-2 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete All</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1788,6 +1990,7 @@ export function AdminDashboardClient({
                   key={`${enq.id}-${enq.updated_at}`}
                   enquiry={enq}
                   busy={busyId === enq.id}
+                  canDelete={canDelete}
                   onUpdate={updateEnquiry}
                   onDelete={deleteEnquiry}
                 />
@@ -1801,6 +2004,33 @@ export function AdminDashboardClient({
           </div>
         )}
 
+        {/* BLOGS */}
+        {tab === "blogs" && (
+          <AdminBlogsTab
+            blogs={blogs}
+            canDelete={canDelete}
+            onMutated={refreshData}
+          />
+        )}
+
+        {/* COPY MANAGER */}
+        {tab === "copy" && (
+          <AdminCopyTab
+            siteCopy={siteCopy}
+            onSaved={(nextCopy) => setSiteCopy(nextCopy)}
+          />
+        )}
+
+        {/* SUPPORT TICKETS */}
+        {tab === "tickets" && (
+          <AdminTicketsTab
+            tickets={tickets}
+            adminEmail={adminEmail}
+            canDelete={canDelete}
+            onMutated={refreshData}
+          />
+        )}
+
         {/* STORAGE & MEDIA MANAGER */}
         {tab === "storage" && (
           <AdminStorageTab
@@ -1809,6 +2039,7 @@ export function AdminDashboardClient({
             storageStats={storageStats}
             refreshingStorage={refreshingStorage}
             clearingStorage={clearingStorage}
+            canDelete={canDelete}
             onRecalculate={loadStorageUsage}
             onClearAllStorage={handleClearAllStorage}
             onDataMutated={refreshData}
@@ -1816,7 +2047,9 @@ export function AdminDashboardClient({
         )}
 
         {/* ACTIVITY LOGS (IN-PAGE 7 DAYS) */}
-        {tab === "logs" && <AdminLogsTab onCleared={loadStorageUsage} />}
+        {tab === "logs" && (
+          <AdminLogsTab canDelete={canDelete} onCleared={loadStorageUsage} />
+        )}
 
         {/* SETTINGS (ADMIN SETTINGS + SITE SETTINGS) */}
         {tab === "settings" && (
@@ -2145,15 +2378,17 @@ export function AdminDashboardClient({
                           </span>
                         )}
 
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void handleDeleteMediaItem(item)}
-                          title="Delete photo from Firebase"
-                          className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 shrink-0"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => void handleDeleteMediaItem(item)}
+                            title="Delete photo from Firebase"
+                            className="h-7 w-7 rounded-lg border border-red-200 bg-white flex items-center justify-center text-red-600 hover:bg-red-50 shrink-0"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -2204,11 +2439,13 @@ export function AdminDashboardClient({
 function EnquiryRow({
   enquiry,
   busy,
+  canDelete,
   onUpdate,
   onDelete,
 }: {
   enquiry: Enquiry;
   busy: boolean;
+  canDelete: boolean;
   onUpdate: (
     id: string,
     status: EnquiryStatus,
@@ -2299,15 +2536,17 @@ function EnquiryRow({
           >
             {savedFlag ? "Saved" : "Save"}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onDelete(enquiry.id)}
-            aria-label={`Delete enquiry from ${enquiry.name}`}
-            className="rounded-xl border border-red-200 text-red-600 p-1.5 hover:bg-red-50 disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {canDelete && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onDelete(enquiry.id)}
+              aria-label={`Delete enquiry from ${enquiry.name}`}
+              className="rounded-xl border border-red-200 text-red-600 p-1.5 hover:bg-red-50 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

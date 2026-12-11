@@ -48,6 +48,7 @@ interface AdminStorageTabProps {
   storageStats: StorageUsageStats;
   refreshingStorage: boolean;
   clearingStorage: boolean;
+  canDelete: boolean;
   onRecalculate: () => Promise<void>;
   onClearAllStorage: () => Promise<void>;
   onDataMutated: () => Promise<void>;
@@ -59,6 +60,7 @@ export function AdminStorageTab({
   storageStats,
   refreshingStorage,
   clearingStorage,
+  canDelete,
   onRecalculate,
   onClearAllStorage,
   onDataMutated,
@@ -374,7 +376,7 @@ export function AdminStorageTab({
               <span>Recalculate</span>
             </button>
 
-            {unusedCount > 0 && (
+            {canDelete && unusedCount > 0 && (
               <button
                 type="button"
                 onClick={() => void handleDeleteAllUnused()}
@@ -390,19 +392,21 @@ export function AdminStorageTab({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => void onClearAllStorage()}
-              disabled={clearingStorage}
-              className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-            >
-              {clearingStorage ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="h-3.5 w-3.5" />
-              )}
-              <span>Clear Everything</span>
-            </button>
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => void onClearAllStorage()}
+                disabled={clearingStorage}
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+              >
+                {clearingStorage ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <span>Clear Everything</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -702,20 +706,22 @@ export function AdminStorageTab({
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={isDeleting || isReplacing}
-                        onClick={() => void handleDeleteOne(item)}
-                        aria-label={`Delete ${item.fileName}`}
-                        className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                        <span>Delete</span>
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          disabled={isDeleting || isReplacing}
+                          onClick={() => void handleDeleteOne(item)}
+                          aria-label={`Delete ${item.fileName}`}
+                          className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          {isDeleting ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>Delete</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

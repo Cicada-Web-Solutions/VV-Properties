@@ -104,23 +104,24 @@ service cloud.firestore {
     }
 
     // 2. Properties Collection
-    // - Public visitors can read ALL published properties (Available, Booked, Sold).
-    // - Drafts (`is_published == false`) are strictly hidden from public visitors.
-    // - Only verified active admins can create, update, or delete properties.
+    // - Public visitors can read ALL published properties; drafts hidden.
+    // - Admins can create/update; ONLY super_admin can delete.
     match /properties/{propertyId} {
       allow read: if resource.data.is_published == true || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // 3. Property Categories
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // 4. Enquiries Collection
     // - Public visitors can ONLY submit validated new enquiries (no reading/editing).
-    // - Only verified active admins can read, update, or delete enquiries.
+    // - Admins can read/update; ONLY super_admin can delete.
     match /enquiries/{enquiryId} {
       allow create: if request.resource.data.name is string
         && request.resource.data.name.size() >= 2
@@ -135,22 +136,26 @@ service cloud.firestore {
           || request.resource.data.status in ['new', 'New'])
         && (!('internal_notes' in request.resource.data)
           || request.resource.data.internal_notes == '');
-      allow read, update, delete: if isAdmin();
+      allow read, update: if isAdmin();
+      allow delete: if isSuperAdmin();
 
       match /followups/{followupId} {
-        allow read, write: if isAdmin();
+        allow read, create, update: if isAdmin();
+        allow delete: if isSuperAdmin();
       }
     }
 
-    // 5. Site Visits Collection
+    // 5. Site Visits Collection (and admin audit/tickets/alerts)
     match /site_visits/{visitId} {
-      allow read, write: if isAdmin();
+      allow read, create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // 6. Activity Logs (7-day rolling plain-text logs)
-    // - Admin read/create/delete; immutable updates; validated public NEW_ENQUIRY create.
+    // - Admin read/create; super_admin delete; immutable updates.
     match /activity_logs/{logId} {
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow delete: if isSuperAdmin();
       allow create: if isAdmin() || (
         request.resource.data.action == 'NEW_ENQUIRY'
         && request.resource.data.textLine is string
@@ -161,19 +166,21 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // 7. System Settings & Hero Banners (public read for live frontend; admin-only writes)
+    // 7. System Settings, Hero Banners & Editable Site Copy
     match /system_settings/{docId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
-    // 8. Reels & Video Tours (public read ONLY when published; admin-only writes)
+    // 8. Reels & Video Tours
     match /reels/{reelId} {
       allow read: if resource.data.is_published == true || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
-    // 9. Media Library (Spark Free-Plan compressed image storage; public read, admin writes)
+    // 9. Media Library (Spark Free-Plan compressed media; admin upload/replace, super_admin delete)
     match /media_library/{mediaId} {
       allow read: if true;
       allow create, update: if isAdmin()
@@ -181,25 +188,41 @@ service cloud.firestore {
         && request.resource.data.dataUrl.size() > 0
         && request.resource.data.dataUrl.size() <= 950000
         && request.resource.data.mimeType is string;
-      allow delete: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // 10. Web Pages & Testimonials
     match /web_pages/{pageId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     match /testimonials/{testimonialId} {
       allow read: if resource.data.is_published == true
         || resource.data.status == 'published'
         || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
-    // 11. Daily Website Visit Counter
+    // 11. Blogs Collection (up to 5 photos; public read when published; admin create/edit; super_admin delete)
+    match /blogs/{blogId} {
+      allow read: if resource.data.is_published == true || isAdmin();
+      allow create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // 12. Support Tickets Collection
+    match /tickets/{ticketId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // 13. Daily Website Visit Counter
     match /site_analytics/{dateKey} {
-      allow read, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow delete: if isSuperAdmin();
       allow create, update: if request.resource.data.date is string
         && request.resource.data.date.size() == 10;
     }

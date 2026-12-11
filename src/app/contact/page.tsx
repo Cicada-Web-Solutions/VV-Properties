@@ -13,7 +13,7 @@ import {
   InstagramIcon,
   LinkedInIcon,
   WhatsAppIcon,
-  XIcon,
+  YoutubeIcon,
 } from "@/components/ui/BrandIcons";
 import { TextReveal } from "@/components/animations/TextReveal";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
@@ -24,9 +24,9 @@ import { buildWhatsAppUrl } from "@/lib/utils/format";
 import type { SiteSettings } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: "Contact Us",
+  title: "Contact Us · Builder & Developer Desk Coimbatore",
   description:
-    "Contact V.V Properties in Saibaba Colony, Coimbatore for residential plots, villas, independent homes, commercial properties, and site visits.",
+    "Contact V.V Properties in Saibaba Colony, Coimbatore to discuss turnkey villa construction, residential plot developments, custom builds, and site visits.",
   alternates: { canonical: "/contact" },
 };
 
@@ -37,7 +37,7 @@ async function ContactContent() {
 
 function ContactView({ settings }: { settings: SiteSettings }) {
   const whatsappUrl = buildWhatsAppUrl(
-    settings.whatsapp_number,
+    settings.whatsapp_number?.trim() || "+919994889227",
     "Hello V.V Properties, I would like to discuss property options in Coimbatore."
   );
 
@@ -142,7 +142,7 @@ function ContactView({ settings }: { settings: SiteSettings }) {
                 </a>
               </div>
 
-              {/* Social Links: Instagram, WhatsApp, Facebook, LinkedIn, X */}
+              {/* Social Links: Instagram, WhatsApp, Facebook, LinkedIn, YouTube */}
               <div className="pt-3 border-t border-white/15">
                 <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/55 mb-3">
                   Social Channels
@@ -174,10 +174,10 @@ function ContactView({ settings }: { settings: SiteSettings }) {
                       configured: Boolean(settings.linkedin_url),
                     },
                     {
-                      label: "X",
-                      href: settings.x_url || "#contact-form",
-                      icon: XIcon,
-                      configured: Boolean(settings.x_url),
+                      label: "YouTube",
+                      href: settings.youtube_url || "#contact-form",
+                      icon: YoutubeIcon,
+                      configured: Boolean(settings.youtube_url),
                       isText: false,
                     },
                     {

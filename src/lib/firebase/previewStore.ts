@@ -1,22 +1,30 @@
 import {
+  DEFAULT_SITE_COPY,
   DEFAULT_SITE_SETTINGS,
+  DEMO_BLOGS,
   DEMO_PROPERTIES,
   DEMO_REELS,
 } from "@/lib/data/demo-data";
 import type {
+  BlogPost,
   Enquiry,
   Property,
   Reel,
+  SiteCopy,
   SiteSettings,
+  SupportTicket,
   Testimonial,
 } from "@/types/database";
 
 export interface PreviewState {
   properties: Property[];
   reels: Reel[];
+  blogs: BlogPost[];
+  tickets: SupportTicket[];
   enquiries: Enquiry[];
   testimonials: Testimonial[];
   settings: SiteSettings;
+  siteCopy: SiteCopy;
 }
 
 const STORAGE_KEY = "vv_properties_firebase_preview_v1";
@@ -26,9 +34,12 @@ function getDefaultState(): PreviewState {
   return {
     properties: [...DEMO_PROPERTIES],
     reels: [...DEMO_REELS],
+    blogs: [...DEMO_BLOGS],
+    tickets: [],
     enquiries: [],
     testimonials: [],
     settings: { ...DEFAULT_SITE_SETTINGS },
+    siteCopy: { ...DEFAULT_SITE_COPY },
   };
 }
 
@@ -46,6 +57,8 @@ export const previewStore = {
           ? parsed.properties
           : [...DEMO_PROPERTIES],
         reels: Array.isArray(parsed.reels) ? parsed.reels : [...DEMO_REELS],
+        blogs: Array.isArray(parsed.blogs) ? parsed.blogs : [...DEMO_BLOGS],
+        tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
         enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
         testimonials: Array.isArray(parsed.testimonials)
           ? parsed.testimonials
@@ -53,6 +66,10 @@ export const previewStore = {
         settings: {
           ...DEFAULT_SITE_SETTINGS,
           ...(parsed.settings ?? {}),
+        },
+        siteCopy: {
+          ...DEFAULT_SITE_COPY,
+          ...(parsed.siteCopy ?? {}),
         },
       };
     } catch {
@@ -75,6 +92,8 @@ export const previewStore = {
     const draft: PreviewState = {
       properties: [...current.properties],
       reels: [...current.reels],
+      blogs: [...current.blogs],
+      tickets: [...current.tickets],
       enquiries: [...current.enquiries],
       testimonials: [...current.testimonials],
       settings: {
@@ -84,6 +103,7 @@ export const previewStore = {
           ? current.settings.hero_banners.map((b) => ({ ...b }))
           : undefined,
       },
+      siteCopy: { ...current.siteCopy },
     };
     updater(draft);
     this.saveSnapshot(draft);

@@ -372,6 +372,84 @@ export async function uploadMediaAsset(
   };
 }
 
+function readBinaryAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read video file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Uploads a property video file either to Firebase Cloud Storage (when Blaze
+ * Storage is enabled) or as a compact (< 680 KB) video clip in `media_library`.
+ */
+export async function uploadPropertyVideoAsset(
+  file: File,
+  scope: MediaUploadScope,
+  onProgress?: (percent: number) => void
+): Promise<FirebaseUploadResult> {
+  if (USE_FIREBASE_STORAGE && isFirebaseConfigured) {
+    return uploadFileToFirebaseStorage(file, scope, onProgress);
+  }
+
+  validateUploadFile(file, true);
+  if (!ALLOWED_VIDEO_MIME_TYPES.has((file.type || "").toLowerCase())) {
+    return uploadMediaAsset(file, scope, onProgress);
+  }
+
+  if (file.size > 680 * 1024) {
+    throw new Error(
+      `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(
+        1
+      )} MB. On the free Spark database plan, direct video uploads support clips up to 680 KB — please paste a YouTube, Instagram, or hosted MP4 URL instead.`
+    );
+  }
+
+  if (onProgress) onProgress(30);
+  const dataUrl = await readBinaryAsDataUrl(file);
+  if (onProgress) onProgress(70);
+
+  if (!isFirebaseConfigured) {
+    if (onProgress) onProgress(100);
+    return {
+      url: dataUrl,
+      storagePath: `preview/${scope}/${file.name}`,
+      fileName: file.name,
+      mimeType: file.type || "video/mp4",
+      sizeBytes: file.size,
+    };
+  }
+
+  const { db, auth } = getFirebaseServices();
+  if (!db) throw new Error("Cloud Firestore is not available.");
+
+  const docRef = await addDoc(collection(db, "media_library"), {
+    dataUrl,
+    mimeType: file.type || "video/mp4",
+    fileName: file.name,
+    scope,
+    sizeBytes: file.size,
+    uploadedBy: auth?.currentUser?.uid || null,
+    createdAt: serverTimestamp(),
+  });
+
+  void adminLogs.append(
+    "VIDEO_UPLOADED",
+    `${file.name} (${Math.round(file.size / 1024)} KB, scope: ${scope})`
+  );
+
+  if (onProgress) onProgress(100);
+  return {
+    url: `/api/media/${docRef.id}`,
+    storagePath: `media_library/${docRef.id}`,
+    fileName: file.name,
+    mimeType: file.type || "video/mp4",
+    sizeBytes: file.size,
+  };
+}
+
 /**
  * Safely deletes managed media URLs (either `/api/media/{id}` in Firestore
  * `media_library` or Firebase Storage download URLs) ONLY after verifying that
@@ -401,81 +479,105 @@ export async function cleanupUnusedMediaUrls(
   if (!db) return 0;
 
   // Gather every currently referenced media URL across collections so we never
-  // delete a shared asset still referenced by another property, banner, or profile.
+  // delete a shared asset still referenced by another property, blog, banner, or profile.
   const referenced = new Set<string>();
-  const [propsSnap, reelsSnap, testimonialsSnap, settingsSnap, usersSnap] =
-    await Promise.all([
-      getDocs(collection(db, "properties")).catch(() => null),
-      getDocs(collection(db, "reels")).catch(() => null),
-      getDocs(collection(db, "testimonials")).catch(() => null),
-      getDoc(doc(db, "system_settings", "global")).catch(() => null),
-      getDocs(collection(db, "users")).catch(() => null),
-    ]);
+  const addRefUrl = (val: unknown) => {
+    if (typeof val !== "string") return;
+    const trimmed = val.trim();
+    if (!trimmed) return;
+    referenced.add(trimmed);
+    const mediaId = extractMediaLibraryId(trimmed);
+    if (mediaId) referenced.add(`/api/media/${mediaId}`);
+  };
+
+  const [
+    propsSnap,
+    reelsSnap,
+    testimonialsSnap,
+    blogsSnap,
+    settingsSnap,
+    blogsStoreSnap,
+    usersSnap,
+  ] = await Promise.all([
+    getDocs(collection(db, "properties")).catch(() => null),
+    getDocs(collection(db, "reels")).catch(() => null),
+    getDocs(collection(db, "testimonials")).catch(() => null),
+    getDocs(collection(db, "blogs")).catch(() => null),
+    getDoc(doc(db, "system_settings", "global")).catch(() => null),
+    getDoc(doc(db, "system_settings", "blogs_store")).catch(() => null),
+    getDocs(collection(db, "users")).catch(() => null),
+  ]);
 
   // If we couldn't inspect properties safely, skip cleanup rather than risk deleting live media.
   if (!propsSnap) return 0;
 
   propsSnap.docs.forEach((d) => {
     const data = d.data();
-    if (typeof data.cover_image_url === "string") {
-      referenced.add(data.cover_image_url.trim());
-    }
+    addRefUrl(data.cover_image_url);
     if (Array.isArray(data.images)) {
-      data.images.forEach((img: { image_url?: string }) => {
-        if (typeof img?.image_url === "string") {
-          referenced.add(img.image_url.trim());
-        }
-      });
+      data.images.forEach((img: { image_url?: string }) => addRefUrl(img?.image_url));
     }
     if (Array.isArray(data.media)) {
-      data.media.forEach((m: { url?: string }) => {
-        if (typeof m?.url === "string") referenced.add(m.url.trim());
-      });
+      data.media.forEach((m: { url?: string }) => addRefUrl(m?.url));
+    }
+    if (Array.isArray(data.videos)) {
+      data.videos.forEach((v: { url?: string }) => addRefUrl(v?.url));
     }
   });
 
   reelsSnap?.docs.forEach((d) => {
     const data = d.data();
-    if (typeof data.thumbnail_url === "string") {
-      referenced.add(data.thumbnail_url.trim());
-    }
-    if (typeof data.video_url === "string") {
-      referenced.add(data.video_url.trim());
-    }
+    addRefUrl(data.thumbnail_url);
+    addRefUrl(data.video_url);
   });
 
   testimonialsSnap?.docs.forEach((d) => {
     const data = d.data();
-    if (typeof data.avatar_url === "string") {
-      referenced.add(data.avatar_url.trim());
+    addRefUrl(data.avatar_url);
+  });
+
+  blogsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    if (Array.isArray(data.images)) {
+      data.images.forEach((u: unknown) => addRefUrl(u));
     }
   });
 
-  if (settingsSnap?.exists()) {
-    const data = settingsSnap.data();
-    if (typeof data.logo_url === "string") referenced.add(data.logo_url.trim());
-    if (Array.isArray(data.hero_images)) {
-      data.hero_images.forEach((u: unknown) => {
-        if (typeof u === "string") referenced.add(u.trim());
+  if (blogsStoreSnap?.exists()) {
+    const posts = blogsStoreSnap.data().posts;
+    if (Array.isArray(posts)) {
+      posts.forEach((post: { images?: unknown[] }) => {
+        if (Array.isArray(post?.images)) {
+          post.images.forEach((u) => addRefUrl(u));
+        }
       });
     }
+  }
+
+  if (settingsSnap?.exists()) {
+    const data = settingsSnap.data();
+    addRefUrl(data.logo_url);
+    if (Array.isArray(data.hero_images)) {
+      data.hero_images.forEach((u: unknown) => addRefUrl(u));
+    }
     if (Array.isArray(data.hero_banners)) {
-      data.hero_banners.forEach((b: { image_url?: string }) => {
-        if (typeof b?.image_url === "string") referenced.add(b.image_url.trim());
-      });
+      data.hero_banners.forEach((b: { image_url?: string }) =>
+        addRefUrl(b?.image_url)
+      );
     }
   }
 
   usersSnap?.docs.forEach((d) => {
     const data = d.data();
-    if (typeof data.photoURL === "string") referenced.add(data.photoURL.trim());
+    addRefUrl(data.photoURL);
   });
 
   let deletedCount = 0;
   for (const url of uniqueCandidates) {
-    if (referenced.has(url)) continue;
-
     const mediaId = extractMediaLibraryId(url);
+    const baseRef = mediaId ? `/api/media/${mediaId}` : url;
+    if (referenced.has(url) || referenced.has(baseRef)) continue;
+
     if (mediaId) {
       try {
         await deleteDoc(doc(db, "media_library", mediaId));
