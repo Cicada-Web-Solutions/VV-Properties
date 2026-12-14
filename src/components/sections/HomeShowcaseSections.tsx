@@ -218,25 +218,25 @@ export function IntroSection() {
             <div className="grid grid-cols-2 gap-4 pt-2">
               <div className="rounded-[20px] bg-[#F4F7FA] p-5 border border-[#E2E8F0]">
                 <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-[#0284C7]">
-                  Local Focus
+                  {copy.intro_focus_label}
                 </p>
                 <p className="mt-1.5 text-[16px] font-medium text-[#111111]">
-                  Coimbatore &amp; Surrounding Belts
+                  {copy.intro_focus_value}
                 </p>
               </div>
               <div className="rounded-[20px] bg-[#F4F7FA] p-5 border border-[#E2E8F0]">
                 <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-[#0284C7]">
-                  Office Hours
+                  {copy.intro_hours_label}
                 </p>
                 <p className="mt-1.5 text-[16px] font-medium text-[#111111]">
-                  9:00 AM – 9:00 PM Daily
+                  {copy.intro_hours_value}
                 </p>
               </div>
             </div>
 
             <div className="pt-2">
               <MagneticButton href="/about" variant="white-arrow" showArrowCircle>
-                About V.V Properties
+                {copy.intro_cta_button}
               </MagneticButton>
             </div>
           </ScrollReveal>
@@ -330,7 +330,7 @@ export function ServicesSection() {
               variant="white-arrow"
               showArrowCircle
             >
-              All Services
+              {copy.services_all_cta}
             </MagneticButton>
           </div>
         </div>
@@ -339,7 +339,19 @@ export function ServicesSection() {
           ref={cardsRef}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
         >
-          {SERVICES_DATA.map((service, idx) => {
+          {SERVICES_DATA.map((baseService, idx) => {
+            const copyCard = copy.service_cards[idx];
+            const service = copyCard
+              ? {
+                  ...baseService,
+                  index: copyCard.index || baseService.index,
+                  title: copyCard.title || baseService.title,
+                  deliverables:
+                    copyCard.deliverables?.length > 0
+                      ? copyCard.deliverables
+                      : baseService.deliverables,
+                }
+              : baseService;
             // Alternate card styling inspired by Builders Pollachi's .cards3
             const mode = idx % 3;
             const isDark = mode === 0;
@@ -532,7 +544,7 @@ export function FeaturedPropertiesSection({
             variant="white-arrow"
             showArrowCircle
           >
-            View All Properties
+            {copy.featured_view_all_cta}
           </MagneticButton>
         </div>
 
@@ -635,8 +647,12 @@ export function WhyChooseSection() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-7">
-            {WHY_CHOOSE_ITEMS.map((item) => {
+            {WHY_CHOOSE_ITEMS.map((item, idx) => {
               const Icon = item.icon;
+              const livePillar = copy.why_pillars[idx];
+              const pTitle = livePillar?.title || item.title;
+              const pDesc = livePillar?.subtitle || item.desc;
+              const pDetail = livePillar?.detail || item.detail;
 
               return (
                 <div
@@ -665,15 +681,15 @@ export function WhyChooseSection() {
                     </div>
 
                     <h3 className="mt-5 text-[19px] font-medium leading-snug text-white">
-                      {item.title}
+                      {pTitle}
                     </h3>
                     <p className="mt-2.5 text-[14px] leading-relaxed text-white/70">
-                      {item.desc}
+                      {pDesc}
                     </p>
                   </div>
 
                   <p className="mt-5 pt-3 border-t border-white/10 text-[12px] font-medium text-[#38BDF8]/85">
-                    {item.detail}
+                    {pDetail}
                   </p>
                 </div>
               );
@@ -712,15 +728,18 @@ export function CategoriesSection() {
         <ScrollReveal>
           <div className="flex flex-col lg:flex-row gap-3 lg:h-[480px]">
             {CATEGORIES.map((cat, idx) => {
+              const liveCat = copy.category_cards[idx];
+              const catTitle = liveCat?.title || cat.title;
+              const catSubtitle = liveCat?.subtitle || cat.subtitle;
               const isActive = activeIndex === idx;
               return (
                 <Link
-                  key={cat.title}
+                  key={cat.index}
                   href={cat.href}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onFocus={() => setActiveIndex(idx)}
                   onClick={() => setActiveIndex(idx)}
-                  aria-label={cat.title}
+                  aria-label={catTitle}
                   style={{
                     flexGrow: isActive ? 5.5 : 1,
                     flexShrink: 1,
@@ -734,7 +753,7 @@ export function CategoriesSection() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={cat.image}
-                    alt={cat.title}
+                    alt={catTitle}
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
 
@@ -759,7 +778,7 @@ export function CategoriesSection() {
                         : "text-[20px] lg:[transform:rotate(-90deg)_translate(0,100%)]"
                     )}
                   >
-                    {cat.title}
+                    {catTitle}
                   </span>
 
                   <div
@@ -771,7 +790,7 @@ export function CategoriesSection() {
                     )}
                   >
                     <p className="text-[14px] text-white/85 max-w-[240px] text-right leading-snug">
-                      {cat.subtitle}
+                      {catSubtitle}
                     </p>
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] shadow-lg transition-transform duration-300 group-hover:rotate-45">
                       <ArrowUpRight className="h-5 w-5" />

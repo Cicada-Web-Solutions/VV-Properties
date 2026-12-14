@@ -11,6 +11,7 @@ import { ScrollReveal } from "@/components/animations/ScrollReveal";
 import { TextReveal } from "@/components/animations/TextReveal";
 import type { SiteSettings, Testimonial } from "@/types/database";
 import {
+  useLiveCopy,
   useLiveSettings,
   useLiveTestimonials,
 } from "@/components/providers/LiveDataProvider";
@@ -36,6 +37,7 @@ export function TestimonialsCarousel({
 }) {
   const liveSettings = useLiveSettings(settings);
   const liveTestimonials = useLiveTestimonials(initialTestimonials);
+  const copy = useLiveCopy();
   const [data, setData] = useState<GoogleReviewsPayload>(
     initialReviews ?? VERIFIED_GMB_REVIEWS
   );
@@ -97,12 +99,12 @@ export function TestimonialsCarousel({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
             <ScrollReveal>
-              <span className="vv-tag">CLIENT PERSPECTIVES</span>
+              <span className="vv-tag">{copy.testimonials_tag}</span>
             </ScrollReveal>
             <TextReveal
               as="h2"
-              text="Trusted by Buyers in Coimbatore."
-              highlightWords={["Coimbatore"]}
+              text={copy.testimonials_title}
+              highlightWords={["Coimbatore", "Homeowners"]}
               className="mt-4 text-[32px] sm:text-[42px] lg:text-[48px] font-medium leading-[1.08] tracking-[-0.025em] text-[#111111]"
             />
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-[#737373]">
@@ -144,7 +146,7 @@ export function TestimonialsCarousel({
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#090D12] text-white px-5 py-3 text-sm font-medium hover:bg-[#0284C7] transition-colors"
             >
-              Read All on Google ↗
+              {copy.testimonials_google_cta}
             </a>
           </div>
         </div>

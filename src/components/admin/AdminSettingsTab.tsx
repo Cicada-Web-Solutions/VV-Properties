@@ -947,12 +947,12 @@ export function AdminSettingsTab({
               </div>
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                  LinkedIn URL
+                  Threads URL
                 </label>
                 <input
-                  value={settings.linkedin_url}
+                  value={settings.threads_url}
                   onChange={(e) =>
-                    setSettings({ ...settings, linkedin_url: e.target.value })
+                    setSettings({ ...settings, threads_url: e.target.value })
                   }
                   className={inputCls}
                 />

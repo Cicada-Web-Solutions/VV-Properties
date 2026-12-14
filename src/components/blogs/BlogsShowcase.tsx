@@ -7,7 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight, Calendar, FileText, ImageIcon, Sparkles } from "lucide-react";
 import { TextReveal } from "@/components/animations/TextReveal";
 import { ScrollReveal } from "@/components/animations/ScrollReveal";
-import { useLiveBlogs } from "@/components/providers/LiveDataProvider";
+import {
+  useLiveBlogs,
+  useLiveCopy,
+} from "@/components/providers/LiveDataProvider";
 import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 import { cn } from "@/lib/utils/format";
 import type { BlogPost } from "@/types/database";
@@ -26,6 +29,7 @@ function formatBlogDate(iso: string): string {
 
 export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
   const blogs = useLiveBlogs(initialBlogs);
+  const copy = useLiveCopy();
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
   const categories = useMemo(() => {
@@ -58,22 +62,20 @@ export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
           <ScrollReveal immediate>
             <span className="vv-tag inline-flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-[#0284C7]" />
-              DEVELOPER JOURNAL
+              {copy.blogs_tag}
             </span>
           </ScrollReveal>
           <div>
             <TextReveal
               as="h1"
               immediate
-              text={"Architecture, Land &\nBuilder Perspectives."}
+              text={`${copy.blogs_title_line1}\n${copy.blogs_title_line2}`}
               highlightWords={["Builder", "Perspectives"]}
               className="text-[38px] sm:text-[54px] lg:text-[66px] font-medium leading-[1.05] tracking-[-0.03em] text-[#111111]"
             />
             <ScrollReveal immediate delay={0.18}>
               <p className="mt-5 text-[18px] leading-[1.6] text-[#737373] max-w-2xl">
-                Field notes from V.V Properties on Coimbatore residential
-                layouts, DTCP planning, turnkey home engineering, and lasting
-                real estate value.
+                {copy.blogs_subtitle}
               </p>
             </ScrollReveal>
           </div>
@@ -117,11 +119,10 @@ export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
           <div className="rounded-[28px] border border-[#E2E8F0] bg-[#F4F7FA] p-12 text-center space-y-3">
             <FileText className="h-9 w-9 text-[#0284C7] mx-auto" />
             <h2 className="text-2xl font-medium text-[#111111]">
-              New Articles Coming Soon
+              {copy.blogs_empty_title}
             </h2>
             <p className="text-sm text-[#737373] max-w-md mx-auto">
-              Our engineering and development insights are being published
-              shortly. Explore our active residential projects in the meantime.
+              {copy.blogs_empty_subtitle}
             </p>
             <div className="pt-2">
               <Link

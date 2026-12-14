@@ -52,6 +52,25 @@ export function YoutubeIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
+export function ThreadsIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M19.25 11.4c-.16-4.54-2.83-7.65-7.14-7.65-4.7 0-7.86 3.35-7.86 8.25 0 5.02 3.24 8.25 8.15 8.25 2.75 0 4.96-.83 6.35-2.32" />
+      <path d="M15.4 11.5c0 2.55-1.45 4.1-3.45 4.1-1.7 0-2.95-1.15-2.95-2.75 0-1.75 1.38-2.9 3.45-2.9 1.15 0 2.18.24 2.95.67v-1.2c0-1.56-1.08-2.57-2.85-2.57-1.4 0-2.55.55-3.3 1.45" />
+      <path d="M15.4 10.62c.06 2.9 1.3 4.38 2.65 4.38 1.25 0 1.98-.92 1.98-2.42 0-.48-.05-.96-.15-1.42" />
+    </svg>
+  );
+}
+
 export function LinkedInIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg

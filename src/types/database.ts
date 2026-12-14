@@ -105,7 +105,41 @@ export interface SupportTicket {
   updated_at: string;
 }
 
+export interface ServiceCardCopy {
+  slug: string;
+  index: string;
+  title: string;
+  shortTitle: string;
+  tagline: string;
+  summary: string;
+  deliverables: string[];
+}
+
+export interface TextCardCopy {
+  title: string;
+  subtitle: string;
+  detail?: string;
+}
+
 export interface SiteCopy {
+  // Global Navbar & Footer
+  nav_home: string;
+  nav_about: string;
+  nav_projects: string;
+  nav_services: string;
+  nav_blogs: string;
+  nav_enquire_cta: string;
+  footer_headline: string;
+  footer_cta_button: string;
+  footer_about: string;
+  footer_pages_heading: string;
+  footer_projects_heading: string;
+  footer_locations_heading: string;
+  footer_office_heading: string;
+  footer_copyright_suffix: string;
+  footer_region_label: string;
+
+  // Home Page
   hero_badge: string;
   hero_title_line1: string;
   hero_title_line2: string;
@@ -113,35 +147,97 @@ export interface SiteCopy {
   hero_primary_cta: string;
   hero_secondary_cta: string;
   hero_location_pill: string;
+  hero_rating_text: string;
+  hero_reviews_link_label: string;
+  hero_watch_tours_label: string;
   reels_tag: string;
   reels_title: string;
   reels_subtitle: string;
+  reels_instagram_cta: string;
   intro_tag: string;
   intro_title: string;
   intro_lead: string;
   intro_body: string;
+  intro_focus_label: string;
+  intro_focus_value: string;
+  intro_hours_label: string;
+  intro_hours_value: string;
+  intro_cta_button: string;
   services_tag: string;
   services_title: string;
   services_subtitle: string;
+  services_all_cta: string;
   featured_tag: string;
   featured_title: string;
+  featured_view_all_cta: string;
   why_tag: string;
   why_title: string;
   why_subtitle: string;
+  why_pillars: TextCardCopy[];
   categories_tag: string;
   categories_title: string;
   categories_subtitle: string;
+  category_cards: TextCardCopy[];
   cta_tag: string;
   cta_title: string;
   cta_subtitle: string;
   cta_button: string;
   testimonials_tag: string;
   testimonials_title: string;
+  testimonials_google_cta: string;
   contact_tag: string;
   contact_title: string;
   contact_subtitle: string;
-  footer_headline: string;
-  footer_about: string;
+
+  // About Us Page
+  about_tag: string;
+  about_title_line1: string;
+  about_title_line2: string;
+  about_subtitle: string;
+  about_presence_label: string;
+  about_presence_heading: string;
+  about_story_heading: string;
+  about_story_p1: string;
+  about_story_p2: string;
+  about_how_tag: string;
+  about_how_title: string;
+  about_principles: TextCardCopy[];
+
+  // Services Page & Cards (all 6 service cards)
+  services_page_tag: string;
+  services_page_title_line1: string;
+  services_page_title_line2: string;
+  services_page_subtitle: string;
+  services_sectors_tag: string;
+  services_sectors_title: string;
+  services_sectors_cta_text: string;
+  services_sectors_cta_button: string;
+  service_cards: ServiceCardCopy[];
+  asset_sectors: TextCardCopy[];
+
+  // Properties & Reels Pages
+  properties_tag: string;
+  properties_title_line1: string;
+  properties_title_line2: string;
+  properties_subtitle: string;
+
+  // Blogs Page
+  blogs_tag: string;
+  blogs_title_line1: string;
+  blogs_title_line2: string;
+  blogs_subtitle: string;
+  blogs_empty_title: string;
+  blogs_empty_subtitle: string;
+
+  // Contact Page
+  contact_page_tag: string;
+  contact_page_title_line1: string;
+  contact_page_title_line2: string;
+  contact_page_subtitle: string;
+  contact_form_heading: string;
+  contact_form_subtitle: string;
+
+  // SEO
   seo_title: string;
   seo_description: string;
   updated_at?: string;
@@ -227,6 +323,7 @@ export interface SiteSettings {
   instagram_handle: string;
   facebook_url: string;
   youtube_url: string;
+  threads_url: string;
   linkedin_url: string;
   x_url: string;
   updated_at?: string;

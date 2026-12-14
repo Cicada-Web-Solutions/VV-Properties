@@ -90,6 +90,16 @@ export function buildWhatsAppUrl(phoneNumber: string | null | undefined, message
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 
+export function formatShortLocation(location: string | null | undefined): string {
+  if (!location) return "";
+  return location
+    .replace(/,\s*coimbatore\b/gi, "")
+    .replace(/,\s*tamil\s*nadu\b/gi, "")
+    .replace(/,\s*india\b/gi, "")
+    .replace(/,\s*$/, "")
+    .trim();
+}
+
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
 }

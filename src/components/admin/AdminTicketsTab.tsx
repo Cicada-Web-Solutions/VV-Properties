@@ -48,6 +48,7 @@ export function AdminTicketsTab({
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const inputCls =
     "w-full rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] px-3.5 py-2.5 text-sm text-[#111111] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]";
@@ -57,16 +58,31 @@ export function AdminTicketsTab({
     if (!title.trim() || !description.trim()) return;
     setCreating(true);
     setError(null);
+    setStatusMessage(null);
     try {
-      await firebaseRepo.saveTicket({
+      const ticketId = await firebaseRepo.saveTicket({
         title,
         description,
         priority,
         created_by_email: adminEmail,
       });
+      await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId,
+          title,
+          description,
+          priority,
+          created_by_email: adminEmail,
+        }),
+      }).catch(() => null);
       setTitle("");
       setDescription("");
       setPriority("Medium");
+      setStatusMessage(
+        "Ticket raised and developer notification triggered for vibhakarsenth@gmail.com & cicadawebsolutions@gmail.com."
+      );
       await onMutated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to raise ticket.");
@@ -123,6 +139,12 @@ export function AdminTicketsTab({
           review, fix, and mark as closed.
         </p>
       </div>
+
+      {statusMessage && (
+        <div className="rounded-xl bg-[#E0F2FE] border border-[#38BDF8] px-4 py-3 text-sm text-[#090D12]">
+          {statusMessage}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">

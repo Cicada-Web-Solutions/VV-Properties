@@ -1,3 +1,4 @@
+import { ASSET_SECTORS, SERVICES_DATA } from "./services-data";
 import type { BlogPost, Property, Reel, SiteCopy, SiteSettings } from "@/types/database";
 
 /**
@@ -33,8 +34,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   gsc_site_url: "https://vvproperties.in/",
   instagram_url: "https://www.instagram.com/v.v_properties/",
   instagram_handle: "@v.v_properties",
-  facebook_url: "",
-  youtube_url: "",
+  facebook_url: "https://www.facebook.com/share/1AUpxspCvC/",
+  youtube_url: "https://www.youtube.com/@v.vproperties",
+  threads_url: "https://www.threads.com/@v.v_properties",
   linkedin_url: "",
   x_url: "",
 };
@@ -570,6 +572,25 @@ export const DEMO_TESTIMONIALS = [
 ];
 
 export const DEFAULT_SITE_COPY: SiteCopy = {
+  // Global Navbar & Footer
+  nav_home: "Home",
+  nav_about: "About",
+  nav_projects: "Our Projects",
+  nav_services: "Our Services",
+  nav_blogs: "Blogs",
+  nav_enquire_cta: "Enquire Now",
+  footer_headline: "Let's build your future in Coimbatore.",
+  footer_cta_button: "Contact us",
+  footer_about:
+    "V.V Properties is a dedicated real estate developer in Coimbatore, Tamil Nadu, crafting approved residential layouts, bespoke luxury villas, independent homes, apartments, commercial builds, and strategic land developments across Coimbatore's top growth corridors.",
+  footer_pages_heading: "Pages",
+  footer_projects_heading: "Our Properties",
+  footer_locations_heading: "Locations",
+  footer_office_heading: "Office & Hours",
+  footer_copyright_suffix: "All rights reserved.",
+  footer_region_label: "Coimbatore, Tamil Nadu",
+
+  // Home Page
   hero_badge: "V.V PROPERTIES · REAL ESTATE DEVELOPER & BUILDER",
   hero_title_line1: "Build a Legacy.",
   hero_title_line2: "Own Your Future.",
@@ -578,44 +599,193 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   hero_primary_cta: "Our Properties",
   hero_secondary_cta: "Talk to Our Builders",
   hero_location_pill: "Saibaba Colony · Coimbatore",
+  hero_rating_text: "4.9",
+  hero_reviews_link_label: "12 Google reviews · Verified Profile ↗",
+  hero_watch_tours_label: "Watch Video Tours",
   reels_tag: "INSTAGRAM & VIDEO TOURS",
   reels_title: "See More. Explore Better.",
   reels_subtitle:
     "Take a closer look at our active developments, construction milestones, and site walkthroughs across Coimbatore.",
+  reels_instagram_cta: "Follow on Instagram",
   intro_tag: "WHO WE ARE",
   intro_title: "Building Communities Across Coimbatore.",
   intro_lead:
     "V.V Properties is a premier real estate developer and builder in Coimbatore, Tamil Nadu, developing residential layouts, luxury villas, and commercial spaces built to last.",
   intro_body:
     "From turnkey architectural construction, DTCP/LPA project approvals, and infrastructure development to deed registration, rent & lease, and property management, our engineering and advisory team delivers clarity at every milestone.",
+  intro_focus_label: "Local Focus",
+  intro_focus_value: "Coimbatore & Surrounding Belts",
+  intro_hours_label: "Office Hours",
+  intro_hours_value: "9:00 AM – 9:00 PM Daily",
+  intro_cta_button: "About V.V Properties",
   services_tag: "OUR SERVICES",
   services_title: "Turnkey Development & Advisory Execution.",
   services_subtitle:
     "From ground-up construction and statutory approvals to infrastructure delivery and management across Coimbatore.",
+  services_all_cta: "All Services",
   featured_tag: "OUR PROJECTS & DEVELOPMENTS",
   featured_title: "Developments Worth Owning.",
+  featured_view_all_cta: "View All Properties",
   why_tag: "WHY V.V PROPERTIES",
   why_title: "Precision in Every Square Foot.",
   why_subtitle:
     "A quality-first real estate developer and builder delivering clear titles, engineered layouts, and lasting architectural value in Coimbatore.",
+  why_pillars: [
+    {
+      title: "Location-Focused Selection",
+      subtitle:
+        "Developments positioned across high-livability and growth corridors in Coimbatore.",
+      detail: "Saibaba Colony · Saravanampatti · Vadavalli · Peelamedu",
+    },
+    {
+      title: "Transparent Communication",
+      subtitle:
+        "Clear, straightforward documentation and engineering specifications shared upfront at every stage.",
+      detail: "Direct pricing guidance and clear property specifications",
+    },
+    {
+      title: "Engineered Execution",
+      subtitle:
+        "Thoughtful master-planning and custom villa construction built around your requirements.",
+      detail: "Tailored developments built around your budget & timeline",
+    },
+    {
+      title: "End-to-End Delivery",
+      subtitle:
+        "Dedicated assistance from initial site walkthroughs through registration and key handover.",
+      detail: "Accompanied site visits 9 AM – 9 PM daily",
+    },
+  ],
   categories_tag: "OUR DEVELOPMENTS",
   categories_title: "Developments Across Every Format.",
   categories_subtitle:
     "Explore approved residential plots, custom villas, independent homes, commercial builds, and managed farmlands across Coimbatore.",
+  category_cards: [
+    {
+      title: "Residential Plots",
+      subtitle: "Well-planned plotted layouts in growing Coimbatore neighbourhoods.",
+    },
+    {
+      title: "Residential Houses",
+      subtitle: "Independent family homes crafted for everyday comfort and privacy.",
+    },
+    {
+      title: "Villas",
+      subtitle: "Contemporary luxury residences with generous indoor-outdoor living.",
+    },
+    {
+      title: "Commercial Properties",
+      subtitle: "High-visibility retail, studio, and office spaces along key corridors.",
+    },
+    {
+      title: "Farmlands",
+      subtitle: "Managed acreage & fertile investment parcels near the Western Ghats.",
+    },
+  ],
   cta_tag: "START YOUR BUILD",
   cta_title: "Your Next Chapter Starts Here.",
   cta_subtitle:
     "Explore our signature developments — residential plots, luxury villas, custom homes, farmlands, and commercial builds across Coimbatore.",
   cta_button: "Explore Our Properties",
   testimonials_tag: "CLIENT PERSPECTIVES",
-  testimonials_title: "Trusted by Homeowners in Coimbatore.",
+  testimonials_title: "Trusted by Buyers in Coimbatore.",
+  testimonials_google_cta: "Read All on Google ↗",
   contact_tag: "GET IN TOUCH",
   contact_title: "Let's Build & Plan Your Property.",
   contact_subtitle:
     "Share your preferred Coimbatore corridor, budget, and requirement. Our development & construction team will schedule an on-site visit.",
-  footer_headline: "Let's build your future in Coimbatore.",
-  footer_about:
-    "V.V Properties is a dedicated real estate developer in Coimbatore, Tamil Nadu, crafting approved residential layouts, bespoke luxury villas, independent homes, apartments, commercial builds, and strategic land developments across Coimbatore's top growth corridors.",
+
+  // About Page
+  about_tag: "ABOUT V.V PROPERTIES",
+  about_title_line1: "Focused on Places",
+  about_title_line2: "That Matter.",
+  about_subtitle:
+    "Based in Saibaba Colony, Coimbatore, V.V Properties is a real estate developer and builder delivering residential plots, independent houses, custom villas, commercial spaces, and turnkey construction across Tamil Nadu.",
+  about_presence_label: "Coimbatore Presence",
+  about_presence_heading: "Rooted in Saibaba Colony",
+  about_story_heading: "An engineering-led approach to development and building.",
+  about_story_p1:
+    "Building a home or developing land is a milestone decision. Rather than acting as a broker, V.V Properties emphasizes attentive planning, clear title verification, solid structural engineering, and honest walkthroughs across Coimbatore's key corridors.",
+  about_story_p2:
+    "From DTCP-approved residential plots in developing foothills to turnkey custom villas and ready homes, our builders and advisors guide you from initial brief through construction and handover.",
+  about_how_tag: "HOW WE WORK",
+  about_how_title: "What Guides Every Project.",
+  about_principles: [
+    {
+      title: "Location-First Evaluation",
+      subtitle:
+        "We develop and build in Coimbatore corridors with strong residential livability, road connectivity, and long-term neighbourhood value.",
+    },
+    {
+      title: "Clear, Honest Conversations",
+      subtitle:
+        "We share full structural specifications, legal parent documents, pricing, and build milestones upfront without guesswork.",
+    },
+    {
+      title: "Guided Site & Build Visits",
+      subtitle:
+        "From evaluating an approved plot to walking active construction stages in person, our team coordinates site visits tailored to your schedule.",
+    },
+    {
+      title: "Dedicated End-to-End Support",
+      subtitle:
+        "Whether you are acquiring a residential plot, building a custom villa, or commissioning a commercial build, we support every milestone.",
+    },
+  ],
+
+  // Services Page & 6 Cards
+  services_page_tag: "OUR SERVICES",
+  services_page_title_line1: "End-to-End Development",
+  services_page_title_line2: "& Construction in Coimbatore.",
+  services_page_subtitle:
+    "From turnkey construction and commercial leasing to DTCP/LPA approvals, legal due diligence, Sub-Registrar drafting, and ongoing asset management—discover structured engineering and execution under one roof.",
+  services_sectors_tag: "ASSET SECTORS",
+  services_sectors_title: "Sectors We Serve.",
+  services_sectors_cta_text:
+    "Need turnkey construction, approvals, registration, or layout development in Coimbatore?",
+  services_sectors_cta_button: "Speak With Our Team",
+  service_cards: SERVICES_DATA.map((s) => ({
+    slug: s.slug,
+    index: s.index,
+    title: s.title,
+    shortTitle: s.shortTitle,
+    tagline: s.tagline,
+    summary: s.summary,
+    deliverables: [...s.deliverables],
+  })),
+  asset_sectors: ASSET_SECTORS.map((sec) => ({
+    title: sec.title,
+    subtitle: sec.desc,
+  })),
+
+  // Properties Page
+  properties_tag: "OUR PROJECTS",
+  properties_title_line1: "Curated Properties",
+  properties_title_line2: "in Coimbatore.",
+  properties_subtitle:
+    "Filter by location, property format, and budget range to find developments aligned with your goals.",
+
+  // Blogs Page
+  blogs_tag: "DEVELOPER JOURNAL",
+  blogs_title_line1: "Architecture, Land &",
+  blogs_title_line2: "Builder Perspectives.",
+  blogs_subtitle:
+    "Field notes from V.V Properties on Coimbatore residential layouts, DTCP planning, turnkey home engineering, and lasting real estate value.",
+  blogs_empty_title: "New Articles Coming Soon",
+  blogs_empty_subtitle:
+    "Our engineering and development insights are being published shortly. Explore our active residential projects in the meantime.",
+
+  // Contact Page
+  contact_page_tag: "CONTACT US",
+  contact_page_title_line1: "Let's Build & Plan",
+  contact_page_title_line2: "Your Property.",
+  contact_page_subtitle:
+    "Visit our office in Saibaba Colony, Coimbatore, send an enquiry below, or connect via Google Business Profile and WhatsApp.",
+  contact_form_heading: "Send an Enquiry",
+  contact_form_subtitle:
+    "Fill out the form below and our team will respond promptly.",
+
+  // SEO
   seo_title: "V.V Properties · Real Estate Developer & Builder in Coimbatore",
   seo_description:
     "V.V Properties is a premier real estate developer and builder in Coimbatore, Tamil Nadu — developing DTCP/LPA approved residential plots, custom villas, turnkey homes, and commercial spaces.",

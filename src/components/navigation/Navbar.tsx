@@ -9,19 +9,21 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { SiteSettings } from "@/types/database";
 import { cn } from "@/lib/utils/format";
 import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
-
-const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/properties", label: "Our Projects" },
-  { href: "/services", label: "Our Services" },
-  { href: "/blogs", label: "Blogs" },
-];
+import { useLiveCopy } from "@/components/providers/LiveDataProvider";
 
 export function Navbar({ settings }: { settings: SiteSettings }) {
   const pathname = usePathname();
+  const copy = useLiveCopy();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const navLinks = [
+    { href: "/", label: copy.nav_home },
+    { href: "/about", label: copy.nav_about },
+    { href: "/properties", label: copy.nav_projects },
+    { href: "/services", label: copy.nav_services },
+    { href: "/blogs", label: copy.nav_blogs },
+  ];
 
   useEffect(() => {
     const onScroll = () => {
@@ -95,7 +97,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
               aria-label="Primary Navigation"
               className="hidden lg:flex items-center gap-1"
             >
-              {NAV_LINKS.map((link) => {
+              {navLinks.map((link) => {
                 const active = isActive(link.href);
                 return (
                   <Link
@@ -138,7 +140,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                 href="/contact"
                 className="group relative inline-flex items-center gap-2 rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white px-6 py-2.5 text-[15px] font-medium transition-all duration-300 shadow-sm hover:shadow-[0_6px_20px_rgba(56,189,248,0.35)] whitespace-nowrap"
               >
-                <span>Enquire Now</span>
+                <span>{copy.nav_enquire_cta}</span>
               </Link>
             </div>
 
@@ -165,7 +167,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                 className="lg:hidden overflow-hidden"
               >
                 <div className="pt-4 mt-3 border-t border-[#E2E8F0] flex flex-col gap-1.5">
-                  {NAV_LINKS.map((link) => {
+                  {navLinks.map((link) => {
                     const active = isActive(link.href);
                     return (
                       <Link
@@ -200,7 +202,7 @@ export function Navbar({ settings }: { settings: SiteSettings }) {
                       onClick={() => setMenuOpen(false)}
                       className="w-full text-center rounded-full bg-[#38BDF8] hover:bg-[#0284C7] text-[#090D12] hover:text-white py-3.5 text-[15px] font-medium transition-colors"
                     >
-                      Enquire Now
+                      {copy.nav_enquire_cta}
                     </Link>
                   </div>
                 </div>

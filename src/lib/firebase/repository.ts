@@ -274,13 +274,66 @@ export function mapFirestoreTicket(id: string, data: DocumentData): SupportTicke
 
 export function mapFirestoreSiteCopy(data?: DocumentData): SiteCopy {
   if (!data) return { ...DEFAULT_SITE_COPY };
-  const result = { ...DEFAULT_SITE_COPY };
+  const result: SiteCopy = {
+    ...DEFAULT_SITE_COPY,
+    why_pillars: DEFAULT_SITE_COPY.why_pillars.map((p) => ({ ...p })),
+    category_cards: DEFAULT_SITE_COPY.category_cards.map((c) => ({ ...c })),
+    about_principles: DEFAULT_SITE_COPY.about_principles.map((a) => ({ ...a })),
+    service_cards: DEFAULT_SITE_COPY.service_cards.map((s) => ({
+      ...s,
+      deliverables: [...s.deliverables],
+    })),
+    asset_sectors: DEFAULT_SITE_COPY.asset_sectors.map((s) => ({ ...s })),
+  };
+
   (Object.keys(DEFAULT_SITE_COPY) as Array<keyof SiteCopy>).forEach((key) => {
     const val = data[key];
-    if (typeof val === "string" && val.trim().length > 0) {
-      result[key] = val;
+    if (typeof DEFAULT_SITE_COPY[key] === "string" && typeof val === "string" && val.trim().length > 0) {
+      (result as unknown as Record<string, unknown>)[key] = val;
     }
   });
+
+  if (Array.isArray(data.why_pillars) && data.why_pillars.length > 0) {
+    result.why_pillars = DEFAULT_SITE_COPY.why_pillars.map((def, idx) => ({
+      title: String(data.why_pillars[idx]?.title || def.title),
+      subtitle: String(data.why_pillars[idx]?.subtitle || def.subtitle),
+      detail: String(data.why_pillars[idx]?.detail ?? def.detail ?? ""),
+    }));
+  }
+  if (Array.isArray(data.category_cards) && data.category_cards.length > 0) {
+    result.category_cards = DEFAULT_SITE_COPY.category_cards.map((def, idx) => ({
+      title: String(data.category_cards[idx]?.title || def.title),
+      subtitle: String(data.category_cards[idx]?.subtitle || def.subtitle),
+    }));
+  }
+  if (Array.isArray(data.about_principles) && data.about_principles.length > 0) {
+    result.about_principles = DEFAULT_SITE_COPY.about_principles.map((def, idx) => ({
+      title: String(data.about_principles[idx]?.title || def.title),
+      subtitle: String(data.about_principles[idx]?.subtitle || def.subtitle),
+    }));
+  }
+  if (Array.isArray(data.asset_sectors) && data.asset_sectors.length > 0) {
+    result.asset_sectors = DEFAULT_SITE_COPY.asset_sectors.map((def, idx) => ({
+      title: String(data.asset_sectors[idx]?.title || def.title),
+      subtitle: String(data.asset_sectors[idx]?.subtitle || def.subtitle),
+    }));
+  }
+  if (Array.isArray(data.service_cards) && data.service_cards.length > 0) {
+    result.service_cards = DEFAULT_SITE_COPY.service_cards.map((def, idx) => {
+      const incoming = data.service_cards[idx] as Record<string, unknown> | undefined;
+      return {
+        slug: String(incoming?.slug || def.slug),
+        index: String(incoming?.index || def.index),
+        title: String(incoming?.title || def.title),
+        shortTitle: String(incoming?.shortTitle || def.shortTitle),
+        tagline: String(incoming?.tagline || def.tagline),
+        summary: String(incoming?.summary || def.summary),
+        deliverables: Array.isArray(incoming?.deliverables)
+          ? (incoming.deliverables as unknown[]).map(String).filter(Boolean)
+          : [...def.deliverables],
+      };
+    });
+  }
   if (typeof data.updated_at === "string") {
     result.updated_at = data.updated_at;
   }
@@ -508,9 +561,11 @@ export function mapFirestoreSettings(data?: DocumentData): SiteSettings {
       data.instagramHandle ||
       DEFAULT_SITE_SETTINGS.instagram_handle,
     facebook_url:
-      data.facebook_url ?? data.facebookUrl ?? DEFAULT_SITE_SETTINGS.facebook_url,
+      data.facebook_url || data.facebookUrl || DEFAULT_SITE_SETTINGS.facebook_url,
     youtube_url:
-      data.youtube_url ?? data.youtubeUrl ?? DEFAULT_SITE_SETTINGS.youtube_url,
+      data.youtube_url || data.youtubeUrl || DEFAULT_SITE_SETTINGS.youtube_url,
+    threads_url:
+      data.threads_url || data.threadsUrl || DEFAULT_SITE_SETTINGS.threads_url,
     linkedin_url:
       data.linkedin_url ?? data.linkedinUrl ?? DEFAULT_SITE_SETTINGS.linkedin_url,
     x_url: data.x_url ?? data.xUrl ?? DEFAULT_SITE_SETTINGS.x_url,
@@ -1689,6 +1744,7 @@ export const firebaseRepo = {
         heroImages: finalSettings.hero_images,
         heroSlideDelayMs: finalSettings.hero_slide_delay_ms ?? 4800,
         gscSiteUrl: finalSettings.gsc_site_url ?? "",
+        threadsUrl: finalSettings.threads_url ?? "",
         hidden_google_review_ids: finalSettings.hidden_google_review_ids ?? [],
         hiddenGoogleReviewIds: finalSettings.hidden_google_review_ids ?? [],
         logoUrl: finalSettings.logo_url,

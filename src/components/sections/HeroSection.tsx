@@ -115,7 +115,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
           <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#090D12]/70 backdrop-blur-md border border-white/15 px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] text-white">
               <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-              <span>Saibaba Colony · Coimbatore</span>
+              <span>{copy.hero_location_pill}</span>
             </div>
 
             <a
@@ -187,7 +187,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               className="group inline-flex items-center gap-3"
             >
               <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] font-semibold text-lg tracking-tight">
-                4.9
+                {copy.hero_rating_text}
               </span>
               <div>
                 <div className="flex items-center gap-0.5 text-[#F2B705]">
@@ -196,7 +196,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                   ))}
                 </div>
                 <p className="text-[13px] font-medium text-[#111111] group-hover:text-[#0284C7] transition-colors">
-                  12 Google reviews · Verified Profile ↗
+                  {copy.hero_reviews_link_label}
                 </p>
               </div>
             </a>
@@ -209,7 +209,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                 <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
               </span>
               <span className="text-[14px] font-medium whitespace-nowrap">
-                Watch Video Tours
+                {copy.hero_watch_tours_label}
               </span>
             </Link>
           </div>

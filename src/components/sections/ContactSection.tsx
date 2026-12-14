@@ -7,7 +7,7 @@ import { TextReveal } from "@/components/animations/TextReveal";
 import {
   FacebookIcon,
   InstagramIcon,
-  LinkedInIcon,
+  ThreadsIcon,
   WhatsAppIcon,
   YoutubeIcon,
 } from "@/components/ui/BrandIcons";
@@ -49,10 +49,10 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
       isText: false,
     },
     {
-      label: "LinkedIn",
-      href: liveSettings.linkedin_url || "#contact",
-      icon: LinkedInIcon,
-      configured: Boolean(liveSettings.linkedin_url),
+      label: "Threads",
+      href: liveSettings.threads_url || "#contact",
+      icon: ThreadsIcon,
+      configured: Boolean(liveSettings.threads_url),
       isText: false,
     },
     {

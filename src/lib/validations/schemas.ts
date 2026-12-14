@@ -153,6 +153,7 @@ export const siteSettingsSchema = z.object({
   instagram_handle: z.string().trim().max(80).default(""),
   facebook_url: z.string().trim().max(500).default(""),
   youtube_url: z.string().trim().max(500).default(""),
+  threads_url: z.string().trim().max(500).default(""),
   linkedin_url: z.string().trim().max(500).default(""),
   x_url: z.string().trim().max(500).default(""),
 });

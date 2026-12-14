@@ -14,6 +14,7 @@ import { InstagramIcon } from "@/components/ui/BrandIcons";
 import { REEL_CATEGORIES, type Reel } from "@/types/database";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/demo-data";
 import {
+  useLiveCopy,
   useLiveReels,
   useLiveSettings,
 } from "@/components/providers/LiveDataProvider";
@@ -42,6 +43,7 @@ export function ReelsShowcase({
 }: ReelsShowcaseProps) {
   const liveReels = useLiveReels(reels);
   const liveSettings = useLiveSettings(DEFAULT_SITE_SETTINGS);
+  const copy = useLiveCopy();
   const effectiveInstagramUrl =
     liveSettings.instagram_url?.trim() ||
     instagramUrl?.trim() ||
@@ -90,7 +92,7 @@ export function ReelsShowcase({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
             <span className={cn("vv-tag", !isLight && "vv-tag-dark")}>
-              INSTAGRAM &amp; VIDEO TOURS
+              {copy.reels_tag}
             </span>
             <HeadingTag
               className={cn(
@@ -98,10 +100,7 @@ export function ReelsShowcase({
                 isLight ? "text-[#111111]" : "text-white"
               )}
             >
-              See More.{" "}
-              <span className={isLight ? "text-[#0284C7]" : "text-[#38BDF8]"}>
-                Explore Better.
-              </span>
+              {copy.reels_title}
             </HeadingTag>
             <p
               className={cn(
@@ -109,8 +108,7 @@ export function ReelsShowcase({
                 isLight ? "text-[#737373]" : "text-white/70"
               )}
             >
-              Take a closer look at our properties, site walkthroughs, and
-              latest updates across Coimbatore.
+              {copy.reels_subtitle}
             </p>
           </div>
 
@@ -153,7 +151,10 @@ export function ReelsShowcase({
                 rel="noopener noreferrer"
                 className="group inline-flex items-center gap-3 rounded-full bg-[#090D12] text-white pl-6 pr-2 py-2 text-sm font-medium hover:bg-[#0284C7] transition-colors"
               >
-                <span>Follow {effectiveInstagramHandle || "on Instagram"}</span>
+                <span>
+                  {copy.reels_instagram_cta ||
+                    `Follow ${effectiveInstagramHandle || "on Instagram"}`}
+                </span>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#38BDF8] text-[#090D12] transition-transform duration-300 group-hover:rotate-45">
                   <ArrowUpRight className="h-4 w-4" />
                 </span>

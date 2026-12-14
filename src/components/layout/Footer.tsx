@@ -6,13 +6,13 @@ import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import {
   FacebookIcon,
   InstagramIcon,
-  LinkedInIcon,
+  ThreadsIcon,
   WhatsAppIcon,
   YoutubeIcon,
 } from "@/components/ui/BrandIcons";
 import type { SiteSettings } from "@/types/database";
 import { MagneticButton } from "@/components/animations/MagneticButton";
-import { buildWhatsAppUrl } from "@/lib/utils/format";
+import { buildWhatsAppUrl, formatShortLocation } from "@/lib/utils/format";
 import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 import {
   useLiveCopy,
@@ -47,7 +47,15 @@ export function Footer({
   const dynamicLocations = Array.from(
     new Set(
       liveProperties
-        .map((p) => p.location?.trim())
+        .map((p) => formatShortLocation(p.location))
+        .filter((loc): loc is string => Boolean(loc))
+    )
+  ).slice(0, 8);
+
+  const normalizedInitialLocations = Array.from(
+    new Set(
+      initialLocations
+        .map((l) => formatShortLocation(l))
         .filter((loc): loc is string => Boolean(loc))
     )
   ).slice(0, 8);
@@ -55,8 +63,8 @@ export function Footer({
   const footerLocations =
     dynamicLocations.length > 0
       ? dynamicLocations
-      : initialLocations.length > 0
-      ? initialLocations.slice(0, 8)
+      : normalizedInitialLocations.length > 0
+      ? normalizedInitialLocations
       : FALLBACK_LOCATIONS;
 
   const socialItems = [
@@ -82,10 +90,10 @@ export function Footer({
       isText: false,
     },
     {
-      label: "LinkedIn",
-      href: liveSettings.linkedin_url || "/contact#contact-form",
-      configured: Boolean(liveSettings.linkedin_url),
-      icon: LinkedInIcon,
+      label: "Threads",
+      href: liveSettings.threads_url || "/contact#contact-form",
+      configured: Boolean(liveSettings.threads_url),
+      icon: ThreadsIcon,
       isText: false,
     },
     {
@@ -120,7 +128,7 @@ export function Footer({
             )}
           </h2>
           <MagneticButton href="/contact" variant="white-arrow" showArrowCircle>
-            Contact us
+            {copy.footer_cta_button}
           </MagneticButton>
         </div>
 
@@ -172,12 +180,12 @@ export function Footer({
           {/* Pages */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
-              Pages
+              {copy.footer_pages_heading}
             </p>
             <ul className="space-y-3 text-[15px] text-white/80">
               <li>
                 <Link href="/" className="hover:text-[#38BDF8] transition-colors">
-                  Home
+                  {copy.nav_home}
                 </Link>
               </li>
               <li>
@@ -187,12 +195,12 @@ export function Footer({
               </li>
               <li>
                 <Link href="/services" className="hover:text-[#38BDF8] transition-colors">
-                  Our Services
+                  {copy.nav_services}
                 </Link>
               </li>
               <li>
                 <Link href="/blogs" className="hover:text-[#38BDF8] transition-colors">
-                  Blogs
+                  {copy.nav_blogs}
                 </Link>
               </li>
               <li>
@@ -206,7 +214,7 @@ export function Footer({
           {/* Our Properties */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
-              Our Properties
+              {copy.footer_projects_heading}
             </p>
             <ul className="space-y-3 text-[15px] text-white/80">
               <li>
@@ -239,7 +247,7 @@ export function Footer({
           {/* Dynamic Locations derived from Projects */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
-              Locations
+              {copy.footer_locations_heading}
             </p>
             <ul className="space-y-3 text-[15px] text-white/80">
               {footerLocations.map((location) => (
@@ -258,7 +266,7 @@ export function Footer({
           {/* Contact Column */}
           <div>
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/50 mb-4">
-              Office &amp; Hours
+              {copy.footer_office_heading}
             </p>
             <ul className="space-y-3 text-[15px] text-white/80">
               <li className="flex items-start gap-2.5">
@@ -298,10 +306,12 @@ export function Footer({
         {/* Bottom Copyright Bar */}
         <div className="pt-6 border-t border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[13px] text-white/55">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p>© 2026 {liveSettings.business_name}. All rights reserved.</p>
+            <p>
+              © 2026 {liveSettings.business_name}. {copy.footer_copyright_suffix}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <span>Coimbatore, Tamil Nadu</span>
+            <span>{copy.footer_region_label}</span>
           </div>
         </div>
       </div>
