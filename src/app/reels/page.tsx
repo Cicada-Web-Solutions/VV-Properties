@@ -19,7 +19,7 @@ async function ReelsContent() {
   ]);
 
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <section className="vv-wrap">
         <ScrollReveal immediate>
           <ReelsShowcase
@@ -40,7 +40,7 @@ export default function ReelsPage() {
   return (
     <Suspense
       fallback={
-        <div className="pt-28 sm:pt-36 pb-16">
+        <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
           <section className="vv-wrap">
             <ReelsShowcase
               reels={DEMO_REELS}

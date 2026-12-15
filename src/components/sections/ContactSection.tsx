@@ -74,7 +74,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
   return (
     <section
       id="contact"
-      className="py-16 sm:py-24 bg-[#F4F7FA]/80 border-t border-[#E2E8F0]"
+      className="py-10 sm:py-16 lg:py-20 bg-[#F4F7FA]/80 border-t border-[#E2E8F0]"
     >
       <div className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 lg:gap-16 items-start">
@@ -148,7 +148,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                 <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#737373] mb-3">
                   Connect With Us
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-nowrap sm:flex-wrap items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5">
                   {socialItems.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -163,7 +163,7 @@ export function ContactSection({ settings }: { settings: SiteSettings }) {
                             ? item.label
                             : `${item.label} (configurable in Admin Settings)`
                         }
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F4F7FA] text-[#111111] hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
+                        className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F4F7FA] text-[#111111] hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
                       >
                         {item.isText ? "G" : Icon ? <Icon className="h-4 w-4" /> : null}
                       </a>

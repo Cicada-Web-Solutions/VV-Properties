@@ -9,10 +9,25 @@ export async function dispatchTicketDeveloperEmails(payload: {
   description: string;
   priority: string;
   createdByEmail: string;
+  attachments?: Array<{ name: string; url: string; sizeBytes?: number }>;
 }): Promise<{ emailed: boolean }> {
   let emailed = false;
 
   const subject = `[VV Properties Ticket · ${payload.priority}] ${payload.title}`;
+  const attachmentLines =
+    payload.attachments && payload.attachments.length > 0
+      ? [
+          "",
+          `Attachments (${payload.attachments.length}):`,
+          ...payload.attachments.map(
+            (att) =>
+              `- ${att.name}${
+                att.sizeBytes ? ` (${Math.max(1, Math.round(att.sizeBytes / 1024))} KB)` : ""
+              }: ${att.url}`
+          ),
+        ]
+      : [];
+
   const textBody = [
     "New Support Ticket Raised in V.V Properties Admin Portal",
     `Title: ${payload.title}`,
@@ -22,6 +37,7 @@ export async function dispatchTicketDeveloperEmails(payload: {
     "",
     "Description:",
     payload.description,
+    ...attachmentLines,
   ]
     .filter((line) => line !== null)
     .join("\n");

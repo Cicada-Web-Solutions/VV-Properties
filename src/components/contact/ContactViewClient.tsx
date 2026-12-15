@@ -39,7 +39,7 @@ export function ContactViewClient({
   );
 
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
           <ScrollReveal immediate>
@@ -142,7 +142,7 @@ export function ContactViewClient({
                 <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/55 mb-3">
                   Social Channels
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-nowrap sm:flex-wrap items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5">
                   {[
                     {
                       label: "Instagram",
@@ -192,7 +192,7 @@ export function ContactViewClient({
                         rel={item.configured ? "noopener noreferrer" : undefined}
                         aria-label={item.label}
                         title={item.label}
-                        className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
+                        className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
                       >
                         {item.isText ? "G" : Icon ? <Icon className="h-4 w-4" /> : null}
                       </a>

@@ -36,7 +36,7 @@ export function ServicesViewClient() {
   const copy = useLiveCopy();
 
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
           <ScrollReveal immediate>
@@ -60,7 +60,7 @@ export function ServicesViewClient() {
       </section>
 
       {/* All 6 Service Cards driven live by Copy Manager */}
-      <section className="vv-wrap mt-14">
+      <section className="vv-wrap mt-10 sm:mt-14">
         <ScrollReveal
           staggerSelector="[data-service-overview-card]"
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
@@ -135,8 +135,8 @@ export function ServicesViewClient() {
       </section>
 
       {/* Asset Sectors */}
-      <section className="vv-wrap mt-20">
-        <ScrollReveal className="rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-12 sm:py-16">
+      <section className="vv-wrap mt-12 sm:mt-20">
+        <ScrollReveal className="rounded-[28px] bg-[#090D12] text-white px-5 sm:px-10 lg:px-14 py-10 sm:py-14">
           <span className="vv-tag vv-tag-dark">{copy.services_sectors_tag}</span>
           <h2 className="mt-4 text-[30px] sm:text-[42px] font-medium tracking-[-0.025em]">
             {copy.services_sectors_title}

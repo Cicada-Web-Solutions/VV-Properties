@@ -23,7 +23,7 @@ export function AboutViewClient({
   const copy = useLiveCopy();
 
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
           <ScrollReveal immediate>
@@ -46,7 +46,7 @@ export function AboutViewClient({
         </div>
       </section>
 
-      <section className="vv-wrap mt-12">
+      <section className="vv-wrap mt-8 sm:mt-12">
         <ImageReveal parallax className="aspect-[16/9] max-h-[560px] w-full">
           <Image
             src="/images/intro-courtyard.jpg"
@@ -59,8 +59,8 @@ export function AboutViewClient({
         </ImageReveal>
       </section>
 
-      <section className="vv-wrap mt-16 sm:mt-24">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-10 items-start">
+      <section className="vv-wrap mt-12 sm:mt-20">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-8 sm:gap-10 items-start">
           <ScrollReveal className="rounded-[28px] bg-[#F4F7FA] border border-[#E2E8F0] p-7 sm:p-9">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#0284C7]">
               {copy.about_presence_label}
@@ -101,8 +101,8 @@ export function AboutViewClient({
         </div>
       </section>
 
-      <section className="vv-wrap mt-16 sm:mt-24">
-        <div className="rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-12 sm:py-16">
+      <section className="vv-wrap mt-12 sm:mt-20">
+        <div className="rounded-[28px] bg-[#090D12] text-white px-5 sm:px-10 lg:px-14 py-10 sm:py-14">
           <ScrollReveal>
             <span className="vv-tag vv-tag-dark">{copy.about_how_tag}</span>
           </ScrollReveal>

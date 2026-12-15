@@ -12,6 +12,7 @@ export async function POST(request: Request) {
       title: body?.title,
       description: body?.description,
       priority: body?.priority,
+      attachments: Array.isArray(body?.attachments) ? body.attachments : [],
     });
 
     if (!parsed.success) {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
         typeof body?.created_by_email === "string"
           ? body.created_by_email
           : "admin",
+      attachments: parsed.data.attachments,
     });
 
     return NextResponse.json({

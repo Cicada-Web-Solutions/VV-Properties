@@ -25,6 +25,7 @@ export interface MediaUsageRef {
     | "reels"
     | "testimonials"
     | "blogs"
+    | "tickets"
     | "system_settings"
     | "users";
   docId: string;
@@ -234,6 +235,8 @@ export async function fetchMediaAndStorageStats(): Promise<{
     logsSnap,
     settingsSnap,
     usersSnap,
+    ticketsSnap,
+    siteVisitsSnap,
   ] = await Promise.all([
     getDocs(query(collection(db, "media_library"), orderBy("createdAt", "desc")))
       .catch(() => getDocs(collection(db, "media_library")))
@@ -246,6 +249,8 @@ export async function fetchMediaAndStorageStats(): Promise<{
     getDocs(collection(db, "activity_logs")).catch(() => null),
     getDocs(collection(db, "system_settings")).catch(() => null),
     getDocs(collection(db, "users")).catch(() => null),
+    getDocs(collection(db, "tickets")).catch(() => null),
+    getDocs(collection(db, "site_visits")).catch(() => null),
   ]);
 
   const usageMap = new Map<string, { rawUrl: string; refs: MediaUsageRef[] }>();
@@ -380,6 +385,19 @@ export async function fetchMediaAndStorageStats(): Promise<{
       docId: d.id,
       label: `Admin Avatar: ${label}`,
     });
+  });
+
+  [...(ticketsSnap?.docs ?? []), ...(siteVisitsSnap?.docs ?? [])].forEach((d) => {
+    const data = d.data();
+    if (!Array.isArray(data.attachments)) return;
+    const tTitle = String(data.title || d.id);
+    data.attachments.forEach((att: { url?: string; name?: string }) =>
+      addUsage(usageMap, att?.url, {
+        collection: "tickets",
+        docId: d.id,
+        label: `Ticket: ${tTitle}${att?.name ? ` (${att.name})` : ""}`,
+      })
+    );
   });
 
   let mediaBytes = 0;
@@ -560,14 +578,21 @@ export async function replaceMediaReferencesEverywhere(
   const { db } = getFirebaseServices();
   if (!db) throw new Error("Firestore is not configured.");
 
-  const [propsSnap, reelsSnap, testimonialsSnap, settingsSnap, usersSnap] =
-    await Promise.all([
-      getDocs(collection(db, "properties")).catch(() => null),
-      getDocs(collection(db, "reels")).catch(() => null),
-      getDocs(collection(db, "testimonials")).catch(() => null),
-      getDocs(collection(db, "system_settings")).catch(() => null),
-      getDocs(collection(db, "users")).catch(() => null),
-    ]);
+  const [
+    propsSnap,
+    reelsSnap,
+    testimonialsSnap,
+    settingsSnap,
+    usersSnap,
+    ticketsSnap,
+  ] = await Promise.all([
+    getDocs(collection(db, "properties")).catch(() => null),
+    getDocs(collection(db, "reels")).catch(() => null),
+    getDocs(collection(db, "testimonials")).catch(() => null),
+    getDocs(collection(db, "system_settings")).catch(() => null),
+    getDocs(collection(db, "users")).catch(() => null),
+    getDocs(collection(db, "tickets")).catch(() => null),
+  ]);
 
   let updatedCount = 0;
   const updates: Promise<unknown>[] = [];
@@ -745,6 +770,30 @@ export async function replaceMediaReferencesEverywhere(
       updates.push(
         updateDoc(doc(db, "users", d.id), {
           photoURL: newUrl,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+  });
+
+  ticketsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    if (!Array.isArray(data.attachments)) return;
+    let arrChanged = false;
+    const nextAttachments = data.attachments.map(
+      (att: Record<string, unknown>) => {
+        if (matchesTargetUrl(att?.url, matchMediaId, trimmedOld)) {
+          arrChanged = true;
+          return { ...att, url: newUrl };
+        }
+        return att;
+      }
+    );
+    if (arrChanged) {
+      updatedCount++;
+      updates.push(
+        updateDoc(doc(db, "tickets", d.id), {
+          attachments: nextAttachments,
           updatedAt: serverTimestamp(),
         })
       );

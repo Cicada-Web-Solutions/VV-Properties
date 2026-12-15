@@ -55,7 +55,7 @@ export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
   }, [filteredBlogs, leadBlog]);
 
   return (
-    <div className="pt-28 sm:pt-36 pb-20">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       {/* Editorial Hero Header */}
       <section className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">

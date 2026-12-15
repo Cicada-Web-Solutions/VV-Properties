@@ -93,6 +93,14 @@ export interface BlogPost {
 export type TicketPriority = "Low" | "Medium" | "High" | "Urgent";
 export type TicketStatus = "Open" | "In Progress" | "Closed";
 
+export interface TicketAttachment {
+  id: string;
+  name: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 export interface SupportTicket {
   id: string;
   title: string;
@@ -101,6 +109,7 @@ export interface SupportTicket {
   status: TicketStatus;
   created_by_email: string;
   developer_notes?: string;
+  attachments?: TicketAttachment[];
   created_at: string;
   updated_at: string;
 }

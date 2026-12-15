@@ -86,13 +86,13 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
   }, []);
 
   return (
-    <section className="vv-wrap pt-4 sm:pt-5 pb-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:min-h-[min(92vh,800px)]">
+    <section className="vv-wrap pt-24 sm:pt-28 pb-6 sm:pb-10">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:min-h-[min(82vh,720px)]">
         {/* Left: Original full-bleed architectural frame with subtle 3-image crossfade */}
         <ImageReveal
           immediate
           parallax
-          className="relative h-[380px] sm:h-[480px] lg:h-auto lg:min-h-full bg-[#090D12]"
+          className="relative h-[340px] sm:h-[460px] lg:h-auto lg:min-h-full bg-[#090D12]"
         >
           {slides.map((src, idx) => (
             <Image
@@ -131,7 +131,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
         {/* Right: Editorial Copy Panel */}
         <div
           ref={copyRef}
-          className="relative flex flex-col justify-between rounded-[28px] bg-[#F4F7FA] px-6 sm:px-10 lg:px-12 pt-10 sm:pt-12 lg:pt-32 pb-8 sm:pb-10"
+          className="relative flex flex-col justify-between rounded-[28px] bg-[#F4F7FA] px-5 sm:px-10 lg:px-12 pt-7 sm:pt-10 lg:pt-12 pb-7 sm:pb-10"
         >
           <div>
             <p

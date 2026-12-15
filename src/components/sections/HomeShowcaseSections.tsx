@@ -182,7 +182,7 @@ export function IntroSection() {
   const copy = useLiveCopy();
 
   return (
-    <section id="who-we-are" className="py-16 sm:py-24">
+    <section id="who-we-are" className="pt-10 pb-8 sm:pt-16 sm:pb-12 lg:pt-20 lg:pb-14">
       <div className="vv-wrap">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-start">
           <ScrollReveal>
@@ -196,7 +196,7 @@ export function IntroSection() {
           />
         </div>
 
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-14 items-center">
+        <div className="mt-8 sm:mt-12 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-14 items-center">
           <ImageReveal parallax className="aspect-[4/3] w-full bg-[#F4F7FA]">
             <Image
               src="/images/intro-courtyard.jpg"
@@ -245,7 +245,7 @@ export function IntroSection() {
 
       {/* Horizontal Marquee */}
       <div
-        className="vv-marquee-wrap mt-16 overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+        className="vv-marquee-wrap mt-10 sm:mt-14 overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
         aria-hidden="true"
       >
         <div className="vv-marquee-track items-center gap-3.5">
@@ -312,9 +312,9 @@ export function ServicesSection() {
   }, []);
 
   return (
-    <section id="our-services" className="py-16 sm:py-24">
+    <section id="our-services" className="pt-8 pb-10 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20">
       <div className="vv-wrap">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-6 lg:gap-12 items-end mb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-5 sm:gap-6 lg:gap-12 items-end mb-8 sm:mb-12">
           <ScrollReveal>
             <span className="vv-tag">{copy.services_tag}</span>
           </ScrollReveal>
@@ -526,9 +526,9 @@ export function FeaturedPropertiesSection({
   }, [displayProperties.length]);
 
   return (
-    <section className="py-16 sm:py-24 bg-[#F4F7FA]/70 border-y border-[#E2E8F0]/70">
+    <section className="py-10 sm:py-16 lg:py-20 bg-[#F4F7FA]/70 border-y border-[#E2E8F0]/70">
       <div className="vv-wrap">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-12">
           <div>
             <span className="vv-tag">{copy.featured_tag}</span>
             <TextReveal
@@ -617,10 +617,10 @@ export function WhyChooseSection() {
   }, []);
 
   return (
-    <section className="vv-wrap py-12 sm:py-16">
+    <section className="vv-wrap py-6 sm:py-10">
       <div
         ref={bandRef}
-        className="relative overflow-hidden rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-14 sm:py-16"
+        className="relative overflow-hidden rounded-[28px] bg-[#090D12] text-white px-5 sm:px-10 lg:px-14 py-10 sm:py-14 lg:py-16"
       >
         <Image
           src="/images/cta-twilight.jpg"
@@ -632,7 +632,7 @@ export function WhyChooseSection() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#090D12]/90 via-[#090D12]/80 to-[#090D12]/95" />
 
         <div className="relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 mb-8 sm:mb-12">
             <div>
               <span className="vv-tag vv-tag-dark">{copy.why_tag}</span>
               <TextReveal
@@ -646,7 +646,7 @@ export function WhyChooseSection() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-7">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 lg:gap-7">
             {WHY_CHOOSE_ITEMS.map((item, idx) => {
               const Icon = item.icon;
               const livePillar = copy.why_pillars[idx];
@@ -706,9 +706,9 @@ export function CategoriesSection() {
   const copy = useLiveCopy();
 
   return (
-    <section className="py-16 sm:py-24">
+    <section className="py-10 sm:py-16 lg:py-20">
       <div className="vv-wrap">
-        <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-12">
+        <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-8 sm:mb-12">
           <ScrollReveal>
             <span className="vv-tag">{copy.categories_tag}</span>
           </ScrollReveal>
@@ -810,9 +810,9 @@ export function DiscoveryCTASection() {
   const copy = useLiveCopy();
 
   return (
-    <section className="vv-wrap py-12 sm:py-16">
+    <section className="vv-wrap py-6 sm:py-10">
       <ScrollReveal>
-        <div className="relative overflow-hidden rounded-[28px] bg-[#090D12] text-white min-h-[380px] sm:min-h-[440px] flex items-center">
+        <div className="relative overflow-hidden rounded-[28px] bg-[#090D12] text-white min-h-[320px] sm:min-h-[420px] flex items-center">
           <Image
             src="/images/cta-twilight.jpg"
             alt="Luxury contemporary architecture at twilight"
@@ -822,7 +822,7 @@ export function DiscoveryCTASection() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#090D12]/92 via-[#090D12]/70 to-[#090D12]/40" />
 
-          <div className="relative z-10 px-6 sm:px-12 lg:px-16 py-12 max-w-3xl">
+          <div className="relative z-10 px-5 sm:px-12 lg:px-16 py-10 sm:py-12 max-w-3xl">
             <span className="vv-tag vv-tag-dark">{copy.cta_tag}</span>
             <TextReveal
               as="h2"

@@ -7,6 +7,16 @@ import {
 
 const VALID_MEDIA_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
+const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
+  "application/pdf",
+  "text/plain",
+  "text/csv",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+]);
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -58,18 +68,26 @@ export async function GET(
       return NextResponse.json({ error: "Invalid media payload" }, { status: 422 });
     }
 
-    const mimeType = match[1] || String(data.mimeType || "image/webp");
-    if (!mimeType.startsWith("image/") && !mimeType.startsWith("video/")) {
+    const mimeType = (match[1] || String(data.mimeType || "image/webp")).toLowerCase();
+    const isAllowed =
+      mimeType.startsWith("image/") ||
+      mimeType.startsWith("video/") ||
+      ALLOWED_DOCUMENT_MIME_TYPES.has(mimeType);
+    if (!isAllowed) {
       return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
     }
 
     const buffer = Buffer.from(match[2], "base64");
+    const isDownload = new URL(request.url).searchParams.get("download") === "1";
+    const rawFileName = String(data.fileName || `asset-${id}`);
+    const safeFileName = rawFileName.replace(/["\r\n\\]/g, "_").trim() || `asset-${id}`;
 
     return new NextResponse(buffer, {
       status: 200,
       headers: {
         "Content-Type": mimeType,
         "Content-Length": String(buffer.byteLength),
+        "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="${safeFileName}"`,
         ETag: etag,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=60, stale-while-revalidate=3600",

@@ -204,7 +204,7 @@ export function ReelsShowcase({
       {mode === "carousel" ? (
         <div>
           <div
-            className="relative mx-auto max-w-[1160px] h-[510px] sm:h-[580px] md:h-[620px] flex items-center justify-center overflow-hidden select-none"
+            className="relative mx-auto max-w-[1160px] h-[460px] sm:h-[560px] md:h-[620px] flex items-center justify-center overflow-hidden select-none"
             onTouchStart={(e) => {
               touchStartX.current = e.touches[0]?.clientX ?? null;
             }}

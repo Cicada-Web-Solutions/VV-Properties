@@ -27,8 +27,10 @@ export function formatPropertyPrice(property: Pick<Property, "price" | "price_la
 }
 
 export function formatArea(value: number | null | undefined, unit = "sq ft"): string | null {
-  if (value === null || value === undefined || Number.isNaN(value)) return null;
-  const formatted = new Intl.NumberFormat("en-IN").format(value);
+  if (value === null || value === undefined || Number.isNaN(Number(value)) || Number(value) <= 0) {
+    return null;
+  }
+  const formatted = new Intl.NumberFormat("en-IN").format(Number(value));
   return `${formatted} ${unit}`;
 }
 

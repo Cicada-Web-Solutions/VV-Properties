@@ -96,17 +96,17 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
           {telHref ? (
             <a
               href={telHref}
-              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white py-3 text-xs sm:text-sm font-medium shadow-sm"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white px-2 py-3 text-xs sm:text-sm font-medium shadow-sm whitespace-nowrap"
             >
-              <Phone className="h-4 w-4 vv-call-ring" />
+              <Phone className="h-4 w-4 shrink-0 vv-call-ring" />
               <span>Call us</span>
             </a>
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white py-3 text-xs sm:text-sm font-medium shadow-sm"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#0284C7] text-white border border-white px-2 py-3 text-xs sm:text-sm font-medium shadow-sm whitespace-nowrap"
             >
-              <Phone className="h-4 w-4 vv-call-ring" />
+              <Phone className="h-4 w-4 shrink-0 vv-call-ring" />
               <span>Call us</span>
             </Link>
           )}
@@ -116,26 +116,26 @@ export function FloatingActions({ settings }: { settings: SiteSettings }) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white py-3 text-xs sm:text-sm font-medium"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white px-2 py-3 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
-              <WhatsAppIcon className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4 shrink-0" />
               <span>WhatsApp</span>
             </a>
           ) : (
             <Link
               href="/contact"
-              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white py-3 text-xs sm:text-sm font-medium"
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[#1FA855] text-white px-2 py-3 text-xs sm:text-sm font-medium whitespace-nowrap"
             >
-              <WhatsAppIcon className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4 shrink-0" />
               <span>WhatsApp</span>
             </Link>
           )}
 
           <a
             href={mailHref}
-            className="flex items-center justify-center gap-1.5 rounded-full bg-[#090D12] text-white py-3 text-xs sm:text-sm font-medium"
+            className="flex items-center justify-center gap-1.5 rounded-full bg-[#090D12] text-white px-2 py-3 text-xs sm:text-sm font-medium whitespace-nowrap"
           >
-            <Mail className="h-4 w-4" />
+            <Mail className="h-4 w-4 shrink-0" />
             <span>Mail us</span>
           </a>
         </div>

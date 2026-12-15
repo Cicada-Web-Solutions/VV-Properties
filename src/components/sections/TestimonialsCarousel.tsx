@@ -94,9 +94,9 @@ export function TestimonialsCarousel({
   const displayCards: DisplayReviewCard[] = [...firestoreCards, ...googleCards];
 
   return (
-    <section className="py-16 sm:py-24">
+    <section className="py-10 sm:py-16 lg:py-20">
       <div className="vv-wrap">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10">
           <div>
             <ScrollReveal>
               <span className="vv-tag">{copy.testimonials_tag}</span>

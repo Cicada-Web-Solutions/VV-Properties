@@ -63,7 +63,7 @@ export default function PropertiesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <section className="vv-wrap">
         <PropertiesHeaderClient />
 

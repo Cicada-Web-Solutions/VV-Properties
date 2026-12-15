@@ -35,6 +35,7 @@ export type MediaUploadScope =
   | "testimonials"
   | "reels"
   | "avatars"
+  | "tickets"
   | string;
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -53,8 +54,27 @@ export const ALLOWED_VIDEO_MIME_TYPES = new Set([
   "video/quicktime",
 ]);
 
+export const DOCUMENT_EXTENSION_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+};
+
+export const ALLOWED_DOCUMENT_MIME_TYPES = new Set(
+  Object.values(DOCUMENT_EXTENSION_MIME)
+);
+
+export const TICKET_FILE_ACCEPT =
+  ".jpg,.jpeg,.png,.webp,.avif,.gif,.svg,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*";
+
 export const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_VIDEO_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_TICKET_DOCUMENT_SPARK_BYTES = 650 * 1024; // 650 KB (Spark Firestore base64 safe limit)
+export const MAX_TICKET_DOCUMENT_STORAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const USE_FIREBASE_STORAGE =
   (process.env.NEXT_PUBLIC_FIREBASE_USE_STORAGE ?? "").trim() === "true";
@@ -146,10 +166,23 @@ export function shouldBypassImageOptimizer(
   return false;
 }
 
+function resolveDocumentMimeType(file: File): string | null {
+  const rawMime = (file.type || "").toLowerCase().trim();
+  if (ALLOWED_DOCUMENT_MIME_TYPES.has(rawMime)) {
+    return rawMime;
+  }
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  if (ext && DOCUMENT_EXTENSION_MIME[ext]) {
+    return DOCUMENT_EXTENSION_MIME[ext];
+  }
+  return null;
+}
+
 export function validateUploadFile(
   file: File,
-  allowVideo = false
-): { kind: "image" | "video" } {
+  allowVideo = false,
+  allowDocument = false
+): { kind: "image" | "video" | "document"; mimeType: string } {
   if (!file || typeof file.size !== "number" || file.size <= 0) {
     throw new Error("The selected file is empty or unreadable.");
   }
@@ -164,7 +197,7 @@ export function validateUploadFile(
         ).toFixed(1)} MB).`
       );
     }
-    return { kind: "image" };
+    return { kind: "image", mimeType: mime };
   }
 
   if (allowVideo && ALLOWED_VIDEO_MIME_TYPES.has(mime)) {
@@ -176,11 +209,28 @@ export function validateUploadFile(
         ).toFixed(1)} MB).`
       );
     }
-    return { kind: "video" };
+    return { kind: "video", mimeType: mime };
+  }
+
+  if (allowDocument) {
+    const docMime = resolveDocumentMimeType(file);
+    if (docMime) {
+      if (file.size > MAX_TICKET_DOCUMENT_STORAGE_BYTES) {
+        throw new Error(
+          `"${file.name}" exceeds the 10 MB document upload limit (${(
+            file.size /
+            (1024 * 1024)
+          ).toFixed(1)} MB).`
+        );
+      }
+      return { kind: "document", mimeType: docMime };
+    }
   }
 
   throw new Error(
-    allowVideo
+    allowDocument
+      ? `Unsupported file "${file.name}". Allowed formats: JPG, PNG, WebP, AVIF, GIF, SVG, PDF, DOC, DOCX, XLS, XLSX, CSV, or TXT.`
+      : allowVideo
       ? `Unsupported file type "${file.type || file.name}". Upload JPG, PNG, WebP, AVIF, GIF, SVG, MP4, or WebM files.`
       : `Unsupported file type "${file.type || file.name}". Please upload a JPG, PNG, WebP, AVIF, GIF, or SVG image.`
   );
@@ -205,6 +255,7 @@ function buildStoragePath(
   if (scope === "testimonials") return `testimonials/${uniqueName}`;
   if (scope === "brand-assets") return `brand-assets/${uniqueName}`;
   if (scope === "reels") return `reels/${uniqueName}`;
+  if (scope === "tickets") return `tickets/${uniqueName}`;
   if (scope === "avatars") return `users/${uid || "admin"}/${uniqueName}`;
   const safeScope = scope.replace(/[^a-zA-Z0-9._-]/g, "_") || "general";
   return `properties/${safeScope}/${uniqueName}`;
@@ -219,7 +270,11 @@ export async function uploadFileToFirebaseStorage(
   scope: MediaUploadScope,
   onProgress?: (percent: number) => void
 ): Promise<FirebaseUploadResult> {
-  validateUploadFile(file, scope === "reels");
+  const validated = validateUploadFile(
+    file,
+    scope === "reels",
+    scope === "tickets"
+  );
 
   const { storage, auth } = getFirebaseServices();
   if (!storage) {
@@ -230,7 +285,7 @@ export async function uploadFileToFirebaseStorage(
   const storageRef = ref(storage, storagePath);
 
   const task = uploadBytesResumable(storageRef, file, {
-    contentType: file.type || "application/octet-stream",
+    contentType: validated.mimeType || file.type || "application/octet-stream",
     cacheControl: "public, max-age=31536000, immutable",
   });
 
@@ -274,7 +329,7 @@ export async function uploadFileToFirebaseStorage(
             url,
             storagePath,
             fileName: file.name,
-            mimeType: file.type || "application/octet-stream",
+            mimeType: validated.mimeType || file.type || "application/octet-stream",
             sizeBytes: file.size,
           });
         } catch (err) {
@@ -372,13 +427,93 @@ export async function uploadMediaAsset(
   };
 }
 
-function readBinaryAsDataUrl(file: File): Promise<string> {
+function readBinaryAsDataUrl(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
+    reader.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        const pct = Math.min(80, Math.max(15, Math.round((evt.loaded / evt.total) * 75)));
+        onProgress(pct);
+      }
+    };
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Could not read video file."));
+    reader.onerror = () => reject(new Error(`Could not read "${file.name}".`));
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Uploads an optional support ticket attachment (image or common document)
+ * using the configured storage backend (Cloud Storage or Spark `media_library`)
+ * with progressive progress callbacks.
+ */
+export async function uploadTicketAttachment(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<FirebaseUploadResult> {
+  const validated = validateUploadFile(file, false, true);
+  if (validated.kind === "image") {
+    return uploadMediaAsset(file, "tickets", onProgress);
+  }
+
+  if (USE_FIREBASE_STORAGE && isFirebaseConfigured) {
+    return uploadFileToFirebaseStorage(file, "tickets", onProgress);
+  }
+
+  if (file.size > MAX_TICKET_DOCUMENT_SPARK_BYTES) {
+    throw new Error(
+      `"${file.name}" is ${Math.round(
+        file.size / 1024
+      )} KB. Document uploads on the current database storage plan support files up to 650 KB.`
+    );
+  }
+
+  if (onProgress) onProgress(15);
+  const rawDataUrl = await readBinaryAsDataUrl(file, onProgress);
+  const base64Part = rawDataUrl.includes(",") ? rawDataUrl.split(",")[1] || "" : "";
+  const normalizedDataUrl = `data:${validated.mimeType};base64,${base64Part}`;
+  if (onProgress) onProgress(85);
+
+  if (!isFirebaseConfigured) {
+    if (onProgress) onProgress(100);
+    return {
+      url: normalizedDataUrl,
+      storagePath: `preview/tickets/${file.name}`,
+      fileName: file.name,
+      mimeType: validated.mimeType,
+      sizeBytes: file.size,
+    };
+  }
+
+  const { db, auth } = getFirebaseServices();
+  if (!db) throw new Error("Cloud Firestore is not available.");
+
+  const docRef = await addDoc(collection(db, "media_library"), {
+    dataUrl: normalizedDataUrl,
+    mimeType: validated.mimeType,
+    fileName: file.name,
+    scope: "tickets",
+    sizeBytes: file.size,
+    uploadedBy: auth?.currentUser?.uid || null,
+    createdAt: serverTimestamp(),
+  });
+
+  void adminLogs.append(
+    "TICKET_ATTACHMENT_UPLOADED",
+    `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+  );
+
+  if (onProgress) onProgress(100);
+  return {
+    url: `/api/media/${docRef.id}`,
+    storagePath: `media_library/${docRef.id}`,
+    fileName: file.name,
+    mimeType: validated.mimeType,
+    sizeBytes: file.size,
+  };
 }
 
 /**
@@ -498,6 +633,8 @@ export async function cleanupUnusedMediaUrls(
     settingsSnap,
     blogsStoreSnap,
     usersSnap,
+    ticketsSnap,
+    siteVisitsSnap,
   ] = await Promise.all([
     getDocs(collection(db, "properties")).catch(() => null),
     getDocs(collection(db, "reels")).catch(() => null),
@@ -506,6 +643,8 @@ export async function cleanupUnusedMediaUrls(
     getDoc(doc(db, "system_settings", "global")).catch(() => null),
     getDoc(doc(db, "system_settings", "blogs_store")).catch(() => null),
     getDocs(collection(db, "users")).catch(() => null),
+    getDocs(collection(db, "tickets")).catch(() => null),
+    getDocs(collection(db, "site_visits")).catch(() => null),
   ]);
 
   // If we couldn't inspect properties safely, skip cleanup rather than risk deleting live media.
@@ -570,6 +709,13 @@ export async function cleanupUnusedMediaUrls(
   usersSnap?.docs.forEach((d) => {
     const data = d.data();
     addRefUrl(data.photoURL);
+  });
+
+  [...(ticketsSnap?.docs ?? []), ...(siteVisitsSnap?.docs ?? [])].forEach((d) => {
+    const data = d.data();
+    if (Array.isArray(data.attachments)) {
+      data.attachments.forEach((att: { url?: string }) => addRefUrl(att?.url));
+    }
   });
 
   let deletedCount = 0;

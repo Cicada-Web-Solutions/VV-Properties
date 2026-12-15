@@ -44,6 +44,7 @@ import {
   SiteSettings,
   SupportTicket,
   Testimonial,
+  TicketAttachment,
   TicketPriority,
   TicketStatus,
 } from "@/types/database";
@@ -258,6 +259,19 @@ export function mapFirestoreBlog(id: string, data: DocumentData): BlogPost {
 }
 
 export function mapFirestoreTicket(id: string, data: DocumentData): SupportTicket {
+  const rawAttachments = Array.isArray(data.attachments)
+    ? data.attachments
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+        .map((item, idx) => ({
+          id: String(item.id || `att-${idx}`),
+          name: String(item.name || "Attachment"),
+          url: String(item.url || ""),
+          mimeType: String(item.mimeType || "application/octet-stream"),
+          sizeBytes: Number(item.sizeBytes || 0),
+        }))
+        .filter((item) => item.url.trim().length > 0)
+    : [];
+
   return {
     id,
     title: String(data.title || ""),
@@ -267,6 +281,7 @@ export function mapFirestoreTicket(id: string, data: DocumentData): SupportTicke
     created_by_email: String(data.created_by_email || data.actor || "admin"),
     developer_notes:
       typeof data.developer_notes === "string" ? data.developer_notes : "",
+    attachments: rawAttachments,
     created_at: toIsoDate(data.created_at || data.createdAt),
     updated_at: toIsoDate(data.updated_at || data.updatedAt),
   };
@@ -2042,7 +2057,22 @@ export const firebaseRepo = {
     description: string;
     priority: TicketPriority;
     created_by_email: string;
+    attachments?: TicketAttachment[];
   }): Promise<string> {
+    const normalizedAttachments: TicketAttachment[] = (input.attachments ?? [])
+      .filter((att) => att && typeof att.url === "string" && att.url.trim().length > 0)
+      .slice(0, 5)
+      .map((att) => {
+        assertNoBlobUrl(att.url, "Ticket attachment");
+        return {
+          id: att.id,
+          name: att.name,
+          url: att.url,
+          mimeType: att.mimeType,
+          sizeBytes: att.sizeBytes,
+        };
+      });
+
     const now = new Date().toISOString();
     if (!isFirebaseConfigured) {
       const id = `tkt-${Date.now()}`;
@@ -2055,6 +2085,7 @@ export const firebaseRepo = {
           status: "Open",
           created_by_email: input.created_by_email,
           developer_notes: "",
+          attachments: normalizedAttachments,
           created_at: now,
           updated_at: now,
         });
@@ -2076,6 +2107,7 @@ export const firebaseRepo = {
       status: "Open" as TicketStatus,
       created_by_email: input.created_by_email,
       developer_notes: "",
+      attachments: normalizedAttachments,
       created_at: now,
       updated_at: now,
       createdAt: serverTimestamp(),
@@ -2162,9 +2194,30 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
 
+    const oldUrls: string[] = [];
+    const collectAttachmentUrls = (data?: DocumentData) => {
+      if (Array.isArray(data?.attachments)) {
+        data.attachments.forEach((att: { url?: string }) => {
+          if (typeof att?.url === "string" && att.url.trim()) {
+            oldUrls.push(att.url.trim());
+          }
+        });
+      }
+    };
+
+    const [primarySnap, fallbackSnap] = await Promise.all([
+      getDoc(doc(db, TICKETS_COL, id)).catch(() => null),
+      getDoc(doc(db, TICKETS_FALLBACK_COL, id)).catch(() => null),
+    ]);
+    if (primarySnap?.exists()) collectAttachmentUrls(primarySnap.data());
+    if (fallbackSnap?.exists()) collectAttachmentUrls(fallbackSnap.data());
+
     await deleteDoc(doc(db, TICKETS_COL, id)).catch(() => null);
     await deleteDoc(doc(db, TICKETS_FALLBACK_COL, id)).catch(() => null);
     void adminLogs.append("TICKET_DELETED", `Deleted ticket ${id}`);
+    if (oldUrls.length > 0) {
+      await cleanupUnusedMediaUrls(Array.from(new Set(oldUrls)));
+    }
   },
 };
 

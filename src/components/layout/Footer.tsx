@@ -113,8 +113,8 @@ export function Footer({
   ];
 
   return (
-    <footer className="vv-wrap pt-6 pb-20 md:pb-6">
-      <div className="rounded-[28px] bg-[#090D12] text-white px-6 sm:px-10 lg:px-14 py-12 lg:py-16">
+    <footer className="vv-wrap pt-4 sm:pt-6 pb-20 md:pb-6">
+      <div className="rounded-[28px] bg-[#090D12] text-white px-5 sm:px-10 lg:px-14 py-10 lg:py-14">
         {/* Top Editorial Row */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 border-b border-white/15">
           <h2 className="text-[32px] sm:text-[44px] lg:text-[58px] font-medium leading-[1.06] tracking-[-0.025em] max-w-[14ch]">
@@ -157,7 +157,7 @@ export function Footer({
             </p>
 
             {/* Social Icons matching Contact Channels (no X link) */}
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <div className="mt-6 flex flex-nowrap sm:flex-wrap items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5">
               {socialItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -168,7 +168,7 @@ export function Footer({
                     rel={item.configured ? "noopener noreferrer" : undefined}
                     aria-label={item.label}
                     title={item.label}
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/80 hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 text-white/80 hover:bg-[#38BDF8] hover:border-[#38BDF8] hover:text-[#090D12] transition-all text-sm font-semibold"
                   >
                     {item.isText ? "G" : Icon ? <Icon className="h-4 w-4" /> : null}
                   </a>

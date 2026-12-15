@@ -44,7 +44,7 @@ async function HomeContent() {
       {/* Reels & Video Tours placed above About Section */}
       <section
         id="reels-showcase"
-        className="py-16 sm:py-24 border-b border-[#E2E8F0]/70"
+        className="py-10 sm:py-16 lg:py-20 border-b border-[#E2E8F0]/70"
       >
         <ScrollReveal className="vv-wrap">
           <ReelsShowcase
@@ -82,7 +82,7 @@ export default function HomePage() {
           <FeaturedPropertiesTicker properties={DEMO_PROPERTIES} />
           <section
             id="reels-showcase"
-            className="py-16 sm:py-24 border-b border-[#E2E8F0]/70"
+            className="py-10 sm:py-16 lg:py-20 border-b border-[#E2E8F0]/70"
           >
             <div className="vv-wrap">
               <ReelsShowcase

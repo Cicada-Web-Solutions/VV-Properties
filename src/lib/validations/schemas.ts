@@ -175,9 +175,18 @@ export const blogSchema = z.object({
   is_featured: z.boolean().default(false),
 });
 
+export const ticketAttachmentSchema = z.object({
+  id: z.string().trim().min(1).max(160),
+  name: z.string().trim().min(1).max(200),
+  url: safePersistentUrl,
+  mimeType: z.string().trim().min(1).max(160),
+  sizeBytes: z.coerce.number().int().min(1),
+});
+
 export const ticketSchema = z.object({
   title: z.string().trim().min(3, "Ticket title is required.").max(180),
   description: z.string().trim().min(5, "Description is required.").max(5000),
   priority: z.enum(TICKET_PRIORITIES as [string, ...string[]]).default("Medium"),
   status: z.enum(TICKET_STATUSES as [string, ...string[]]).default("Open"),
+  attachments: z.array(ticketAttachmentSchema).max(5).optional().default([]),
 });

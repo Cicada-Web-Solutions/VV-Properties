@@ -102,7 +102,7 @@ export function PropertyDetailLiveView({
       : [];
 
   return (
-    <div className="pt-28 sm:pt-36 pb-16">
+    <div className="pt-24 sm:pt-32 lg:pt-36 pb-12 sm:pb-16">
       <div className="vv-wrap">
         {/* Back Breadcrumb */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -176,7 +176,7 @@ export function PropertyDetailLiveView({
             <PropertyGallery images={galleryImages} title={property.title} />
 
             {/* Key Specifications Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className={`grid grid-cols-1 ${areaDisplay ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-4`}>
               <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
                   Type
@@ -185,15 +185,17 @@ export function PropertyDetailLiveView({
                   {property.property_type}
                 </p>
               </div>
-              <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
-                  Total Area
-                </p>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-[#111111]">
-                  <Maximize2 className="h-3.5 w-3.5 text-[#0284C7]" />
-                  <span>{areaDisplay || "On Request"}</span>
-                </p>
-              </div>
+              {areaDisplay && (
+                <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
+                    Total Area
+                  </p>
+                  <p className="mt-1 inline-flex items-center gap-1.5 text-[15px] font-medium text-[#111111]">
+                    <Maximize2 className="h-3.5 w-3.5 text-[#0284C7]" />
+                    <span>{areaDisplay}</span>
+                  </p>
+                </div>
+              )}
               <div className="rounded-[22px] bg-[#F4F7FA] border border-[#E2E8F0] p-4">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#737373]">
                   Dimensions
