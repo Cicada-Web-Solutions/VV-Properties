@@ -84,8 +84,11 @@ export interface BlogPost {
   category: string;
   author_name: string;
   images: string[];
+  seo_title?: string;
+  seo_description?: string;
   is_published: boolean;
   is_featured: boolean;
+  published_at?: string | null;
   created_at: string;
   updated_at: string;
 }

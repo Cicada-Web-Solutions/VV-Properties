@@ -10,6 +10,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   type DocumentData,
@@ -239,6 +240,10 @@ export function mapFirestoreBlog(id: string, data: DocumentData): BlogPost {
         .filter((u: unknown): u is string => typeof u === "string" && Boolean(u.trim()))
         .slice(0, 5)
     : [];
+  const isPublished = data.is_published !== false;
+  const createdAtIso = toIsoDate(data.created_at || data.createdAt);
+  const rawPublished = data.published_at || data.publishedAt;
+
   return {
     id,
     title: String(data.title || ""),
@@ -251,9 +256,17 @@ export function mapFirestoreBlog(id: string, data: DocumentData): BlogPost {
     category: String(data.category || "Development Insights"),
     author_name: String(data.author_name || "V.V Properties"),
     images: rawImages,
-    is_published: data.is_published !== false,
+    seo_title: typeof data.seo_title === "string" ? data.seo_title : "",
+    seo_description:
+      typeof data.seo_description === "string" ? data.seo_description : "",
+    is_published: isPublished,
     is_featured: Boolean(data.is_featured),
-    created_at: toIsoDate(data.created_at || data.createdAt),
+    published_at: rawPublished
+      ? toIsoDate(rawPublished)
+      : isPublished
+      ? createdAtIso
+      : null,
+    created_at: createdAtIso,
     updated_at: toIsoDate(data.updated_at || data.updatedAt),
   };
 }
@@ -1891,17 +1904,37 @@ export const firebaseRepo = {
     const baseSlug =
       slugify(input.slug || input.title) ||
       `blog-${Date.now().toString(36)}`;
+    const cleanTitle = input.title.trim();
+    const cleanContent = input.content.trim();
+    const cleanExcerpt =
+      input.excerpt.trim() || cleanContent.slice(0, 180).trim();
+    const cleanCategory = input.category.trim() || "Development Insights";
+    const cleanAuthor = input.author_name.trim() || "V.V Properties";
+    const cleanSeoTitle = (input.seo_title ?? "").trim();
+    const cleanSeoDescription = (input.seo_description ?? "").trim();
 
     if (!isFirebaseConfigured) {
       const id = existingId || `blog-${Date.now()}`;
       previewStore.mutate((draft) => {
+        const prev = draft.blogs.find((b) => b.id === id);
+        const publishedAt = input.is_published
+          ? prev?.published_at || input.published_at || now
+          : null;
         const nextBlog: BlogPost = {
-          ...input,
           id,
+          title: cleanTitle,
           slug: baseSlug,
+          excerpt: cleanExcerpt,
+          content: cleanContent,
+          category: cleanCategory,
+          author_name: cleanAuthor,
           images: cleanedImages,
-          created_at:
-            draft.blogs.find((b) => b.id === id)?.created_at || now,
+          seo_title: cleanSeoTitle,
+          seo_description: cleanSeoDescription,
+          is_published: Boolean(input.is_published),
+          is_featured: Boolean(input.is_featured),
+          published_at: publishedAt,
+          created_at: prev?.created_at || now,
           updated_at: now,
         };
         const idx = draft.blogs.findIndex((b) => b.id === id);
@@ -1910,7 +1943,7 @@ export const firebaseRepo = {
       });
       void adminLogs.append(
         existingId ? "BLOG_UPDATED" : "BLOG_CREATED",
-        input.title
+        `${cleanTitle} (${input.is_published ? "Published" : "Draft"})`
       );
       return id;
     }
@@ -1918,32 +1951,62 @@ export const firebaseRepo = {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore is not configured.");
 
+    const nowTs = Timestamp.now();
     const targetId =
       existingId || doc(collection(db, BLOGS_COL)).id;
     let prevImages: string[] = [];
+    let existingCreatedAtIso: string | undefined;
+    let existingPublishedAtIso: string | null | undefined;
+    let existingCreatedTs: Timestamp | undefined;
+    let existingPublishedTs: Timestamp | undefined;
 
     if (existingId) {
       const prevSnap = await getDoc(doc(db, BLOGS_COL, existingId)).catch(
         () => null
       );
-      if (prevSnap?.exists() && Array.isArray(prevSnap.data().images)) {
-        prevImages = prevSnap.data().images.filter(
-          (u: unknown): u is string => typeof u === "string"
-        );
+      if (prevSnap?.exists()) {
+        const prevData = prevSnap.data();
+        if (Array.isArray(prevData.images)) {
+          prevImages = prevData.images.filter(
+            (u: unknown): u is string => typeof u === "string"
+          );
+        }
+        if (typeof prevData.created_at === "string") {
+          existingCreatedAtIso = prevData.created_at;
+        }
+        if (typeof prevData.published_at === "string") {
+          existingPublishedAtIso = prevData.published_at;
+        }
+        if (prevData.createdAt instanceof Timestamp) {
+          existingCreatedTs = prevData.createdAt;
+        }
+        if (prevData.publishedAt instanceof Timestamp) {
+          existingPublishedTs = prevData.publishedAt;
+        }
       }
     }
 
+    const resolvedPublishedAtIso = input.is_published
+      ? existingPublishedAtIso || input.published_at || now
+      : null;
+
     const payload: Record<string, unknown> = {
       id: targetId,
-      title: input.title.trim(),
+      title: cleanTitle,
       slug: baseSlug,
-      excerpt: input.excerpt.trim(),
-      content: input.content.trim(),
-      category: input.category.trim() || "Development Insights",
-      author_name: input.author_name.trim() || "V.V Properties",
+      excerpt: cleanExcerpt,
+      content: cleanContent,
+      category: cleanCategory,
+      author_name: cleanAuthor,
       images: cleanedImages,
+      seo_title: cleanSeoTitle,
+      seo_description: cleanSeoDescription,
       is_published: Boolean(input.is_published),
       is_featured: Boolean(input.is_featured),
+      published_at: resolvedPublishedAtIso,
+      publishedAt: input.is_published
+        ? existingPublishedTs || nowTs
+        : null,
       updated_at: now,
       updatedAt: serverTimestamp(),
     };
@@ -1968,18 +2031,58 @@ export const firebaseRepo = {
           ? (storeSnap.data().items as Array<Record<string, unknown>>)
           : [];
       const idx = existingItems.findIndex((item) => String(item.id) === targetId);
-      if (idx >= 0 && Array.isArray(existingItems[idx].images)) {
-        prevImages = (existingItems[idx].images as unknown[]).filter(
+      const existingItem = idx >= 0 ? existingItems[idx] : undefined;
+      if (existingItem && Array.isArray(existingItem.images)) {
+        prevImages = (existingItem.images as unknown[]).filter(
           (u): u is string => typeof u === "string"
         );
       }
-      const fallbackItem = {
-        ...payload,
-        created_at:
-          idx >= 0 && typeof existingItems[idx].created_at === "string"
-            ? existingItems[idx].created_at
-            : now,
-        updatedAt: now,
+      const fallbackCreatedAtIso =
+        existingCreatedAtIso ||
+        (typeof existingItem?.created_at === "string"
+          ? existingItem.created_at
+          : now);
+      const fallbackCreatedTs =
+        existingCreatedTs ||
+        (existingItem?.createdAt instanceof Timestamp
+          ? existingItem.createdAt
+          : nowTs);
+      const fallbackPublishedIso = input.is_published
+        ? existingPublishedAtIso ||
+          (typeof existingItem?.published_at === "string"
+            ? existingItem.published_at
+            : null) ||
+          input.published_at ||
+          now
+        : null;
+      const fallbackPublishedTs = input.is_published
+        ? existingPublishedTs ||
+          (existingItem?.publishedAt instanceof Timestamp
+            ? existingItem.publishedAt
+            : nowTs)
+        : null;
+
+      // Firestore does not allow serverTimestamp() inside arrays; use concrete Timestamp.now().
+      const fallbackItem: Record<string, unknown> = {
+        ...(existingItem ? existingItem : {}),
+        id: targetId,
+        title: cleanTitle,
+        slug: baseSlug,
+        excerpt: cleanExcerpt,
+        content: cleanContent,
+        category: cleanCategory,
+        author_name: cleanAuthor,
+        images: cleanedImages,
+        seo_title: cleanSeoTitle,
+        seo_description: cleanSeoDescription,
+        is_published: Boolean(input.is_published),
+        is_featured: Boolean(input.is_featured),
+        published_at: fallbackPublishedIso,
+        publishedAt: fallbackPublishedTs,
+        created_at: fallbackCreatedAtIso,
+        createdAt: fallbackCreatedTs,
+        updated_at: now,
+        updatedAt: nowTs,
       };
       const nextItems =
         idx >= 0
@@ -1999,7 +2102,7 @@ export const firebaseRepo = {
 
     void adminLogs.append(
       existingId ? "BLOG_UPDATED" : "BLOG_CREATED",
-      `${input.title.trim()} (${input.is_published ? "Published" : "Draft"})`
+      `${cleanTitle} (${input.is_published ? "Published" : "Draft"})`
     );
     return targetId;
   },
@@ -2040,9 +2143,13 @@ export const firebaseRepo = {
       if (nextItems.length !== items.length) {
         await setDoc(
           storeRef,
-          { items: nextItems, updated_at: new Date().toISOString() },
+          {
+            items: nextItems,
+            updated_at: new Date().toISOString(),
+            updatedAt: serverTimestamp(),
+          },
           { merge: true }
-        ).catch(() => null);
+        );
       }
     }
 

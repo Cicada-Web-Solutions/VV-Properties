@@ -76,7 +76,7 @@ export function BlogDetailView({
             </span>
             <span className="inline-flex items-center gap-1.5 text-[#737373]">
               <Calendar className="h-3.5 w-3.5 text-[#0284C7]" />
-              {formatLongDate(blog.created_at)}
+              {formatLongDate(blog.published_at || blog.created_at)}
             </span>
             <span className="inline-flex items-center gap-1.5 text-[#737373]">
               <User2 className="h-3.5 w-3.5 text-[#0284C7]" />

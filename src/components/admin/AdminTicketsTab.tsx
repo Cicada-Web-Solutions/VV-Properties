@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import {
   CheckCircle2,
   Download,
@@ -429,9 +430,12 @@ export function AdminTicketsTab({
                   >
                     <div className="h-10 w-10 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center shrink-0 overflow-hidden">
                       {isImage && att.url ? (
-                        <img
+                        <Image
                           src={att.url}
                           alt={att.name}
+                          width={40}
+                          height={40}
+                          unoptimized
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -663,9 +667,12 @@ function TicketRow({
                 >
                   <div className="h-10 w-10 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center shrink-0 overflow-hidden">
                     {isImage ? (
-                      <img
+                      <Image
                         src={att.url}
                         alt={att.name}
+                        width={40}
+                        height={40}
+                        unoptimized
                         className="h-full w-full object-cover"
                       />
                     ) : (

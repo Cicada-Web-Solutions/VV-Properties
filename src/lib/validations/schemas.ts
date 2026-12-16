@@ -171,6 +171,8 @@ export const blogSchema = z.object({
   category: z.string().trim().max(80).default("Development Insights"),
   author_name: z.string().trim().max(120).default("V.V Properties"),
   images: z.array(safePersistentUrl).max(5).default([]),
+  seo_title: z.string().trim().max(200).optional().default(""),
+  seo_description: z.string().trim().max(320).optional().default(""),
   is_published: z.boolean().default(true),
   is_featured: z.boolean().default(false),
 });

@@ -17,13 +17,16 @@ export async function generateMetadata({
         title: "Article Not Found",
       };
     }
+    const metaTitle = blog.seo_title?.trim() || blog.title;
+    const metaDescription =
+      blog.seo_description?.trim() || blog.excerpt || blog.content.slice(0, 160);
     return {
-      title: blog.title,
-      description: blog.excerpt || blog.content.slice(0, 160),
+      title: metaTitle,
+      description: metaDescription,
       alternates: { canonical: `/blogs/${blog.slug}` },
       openGraph: {
-        title: blog.title,
-        description: blog.excerpt || blog.content.slice(0, 160),
+        title: metaTitle,
+        description: metaDescription,
         images: blog.images[0] ? [{ url: blog.images[0] }] : undefined,
       },
     };

@@ -27,6 +27,16 @@ const siteUrl = getCanonicalSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/assets/favicon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/assets/favicon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/assets/favicon.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico", sizes: "48x48 96x96", type: "image/x-icon" },
+    ],
+    shortcut: [{ url: "/assets/favicon-192.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   title: {
     default:
       "V.V Properties · Real Estate Developer & Builder in Coimbatore | Villas, Plots & Turnkey Homes",

@@ -43,10 +43,13 @@ export function AdminBlogsTab({
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const togglePublish = async (blog: BlogPost) => {
     setBusyId(blog.id);
     setError(null);
+    setStatusMessage(null);
+    const nextPublished = !blog.is_published;
     try {
       await firebaseRepo.saveBlog(
         {
@@ -57,12 +60,20 @@ export function AdminBlogsTab({
           category: blog.category,
           author_name: blog.author_name,
           images: blog.images,
-          is_published: !blog.is_published,
+          seo_title: blog.seo_title,
+          seo_description: blog.seo_description,
+          published_at: blog.published_at,
+          is_published: nextPublished,
           is_featured: blog.is_featured,
         },
         blog.id
       );
       await onMutated();
+      setStatusMessage(
+        nextPublished
+          ? `Published "${blog.title}" to /blogs/${blog.slug}.`
+          : `Moved "${blog.title}" to Draft (hidden from public site).`
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to update blog status."
@@ -77,9 +88,11 @@ export function AdminBlogsTab({
     if (!confirm(`Delete blog "${blog.title}" permanently?`)) return;
     setBusyId(blog.id);
     setError(null);
+    setStatusMessage(null);
     try {
       await firebaseRepo.deleteBlog(blog.id);
       await onMutated();
+      setStatusMessage(`Deleted "${blog.title}" permanently.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete blog.");
     } finally {
@@ -106,6 +119,12 @@ export function AdminBlogsTab({
           <span>New Blog Post</span>
         </button>
       </div>
+
+      {statusMessage && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {statusMessage}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -231,9 +250,17 @@ export function AdminBlogsTab({
         <BlogEditorModal
           blog={editing}
           onClose={() => setEditing(undefined)}
-          onSaved={async () => {
+          onSaved={async (savedTitle, published, isEdit) => {
             setEditing(undefined);
             await onMutated();
+            setError(null);
+            setStatusMessage(
+              isEdit
+                ? `Updated "${savedTitle}" (${published ? "Published live" : "Saved as Draft"}).`
+                : published
+                ? `Published "${savedTitle}" live on /blogs.`
+                : `Saved "${savedTitle}" as Draft.`
+            );
           }}
         />
       )}
@@ -248,7 +275,11 @@ function BlogEditorModal({
 }: {
   blog: BlogPost | null;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  onSaved: (
+    title: string,
+    isPublished: boolean,
+    isEditing: boolean
+  ) => Promise<void>;
 }) {
   const isEditing = Boolean(blog);
   const [title, setTitle] = useState(blog?.title ?? "");
@@ -261,6 +292,10 @@ function BlogEditorModal({
   );
   const [excerpt, setExcerpt] = useState(blog?.excerpt ?? "");
   const [content, setContent] = useState(blog?.content ?? "");
+  const [seoTitle, setSeoTitle] = useState(blog?.seo_title ?? "");
+  const [seoDescription, setSeoDescription] = useState(
+    blog?.seo_description ?? ""
+  );
   const [images, setImages] = useState<string[]>((blog?.images ?? []).slice(0, 5));
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isFeatured, setIsFeatured] = useState(blog?.is_featured ?? false);
@@ -324,24 +359,54 @@ function BlogEditorModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploading) return;
+
+    const cleanTitle = title.trim();
+    const cleanContent = content.trim();
+    if (!cleanTitle || !cleanContent) {
+      setError("Blog title and article content are required.");
+      return;
+    }
+
+    const pendingUrl = newImageUrl.trim();
+    if (pendingUrl && isTemporaryBlobUrl(pendingUrl)) {
+      setError("Temporary blob URLs cannot be saved.");
+      return;
+    }
+
+    const finalImages = [
+      ...images,
+      ...(pendingUrl && images.length < 5 && !images.includes(pendingUrl)
+        ? [pendingUrl]
+        : []),
+    ].slice(0, 5);
+
+    const resolvedSlug =
+      (slug.trim() || slugify(cleanTitle)).toLowerCase() ||
+      `blog-${Date.now().toString(36)}`;
+    const resolvedExcerpt =
+      excerpt.trim() || cleanContent.slice(0, 180).trim();
+
     setSaving(true);
     setError(null);
     try {
       await firebaseRepo.saveBlog(
         {
-          title: title.trim(),
-          slug: (slug.trim() || slugify(title)).toLowerCase(),
+          title: cleanTitle,
+          slug: resolvedSlug,
           category: category.trim() || "Development Insights",
           author_name: authorName.trim() || "V.V Properties",
-          excerpt: excerpt.trim(),
-          content: content.trim(),
-          images: images.slice(0, 5),
+          excerpt: resolvedExcerpt,
+          content: cleanContent,
+          images: finalImages,
+          seo_title: seoTitle.trim(),
+          seo_description: seoDescription.trim(),
+          published_at: blog?.published_at,
           is_featured: isFeatured,
           is_published: isPublished,
         },
         blog?.id
       );
-      await onSaved();
+      await onSaved(cleanTitle, isPublished, isEditing);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save blog post.");
     } finally {
@@ -392,9 +457,9 @@ function BlogEditorModal({
                 URL Slug *
               </label>
               <input
-                required
                 value={slug}
                 onChange={(e) => setSlug(slugify(e.target.value))}
+                placeholder="auto-generated-from-title"
                 className={inputCls}
               />
             </div>
@@ -431,13 +496,12 @@ function BlogEditorModal({
 
           <div>
             <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-              Short Excerpt *
+              Short Excerpt
             </label>
             <input
-              required
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
-              placeholder="2-sentence editorial summary shown on blog cards..."
+              placeholder="2-sentence editorial summary (optional — auto-fills from article)..."
               className={inputCls}
             />
           </div>
@@ -535,6 +599,32 @@ function BlogEditorModal({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Optional SEO Metadata */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                SEO Title (Optional)
+              </label>
+              <input
+                value={seoTitle}
+                onChange={(e) => setSeoTitle(e.target.value)}
+                placeholder="Defaults to blog title..."
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
+                SEO Meta Description (Optional)
+              </label>
+              <input
+                value={seoDescription}
+                onChange={(e) => setSeoDescription(e.target.value)}
+                placeholder="Defaults to short excerpt..."
+                className={inputCls}
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-6 pt-1">

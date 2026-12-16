@@ -203,7 +203,11 @@ export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
                       <div className="mt-8 pt-6 border-t border-white/15 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-2 text-xs text-white/65">
                           <Calendar className="h-3.5 w-3.5 text-[#38BDF8]" />
-                          <span>{formatBlogDate(leadBlog.created_at)}</span>
+                          <span>
+                            {formatBlogDate(
+                              leadBlog.published_at || leadBlog.created_at
+                            )}
+                          </span>
                           <span className="text-white/30">·</span>
                           <span>{leadBlog.author_name}</span>
                         </div>
@@ -285,7 +289,9 @@ export function BlogsShowcase({ initialBlogs }: { initialBlogs: BlogPost[] }) {
                             </div>
 
                             <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#737373]">
-                              <span>{formatBlogDate(blog.created_at)}</span>
+                              <span>
+                                {formatBlogDate(blog.published_at || blog.created_at)}
+                              </span>
                               <span className="inline-flex items-center gap-1 font-medium text-[#111111] group-hover:text-[#0284C7] transition-colors">
                                 Read more
                                 <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:rotate-45" />

@@ -35,23 +35,34 @@ export async function compressImageForFirestore(
     }
     ctx.drawImage(img, 0, 0, width, height);
 
-    // Try WebP first; fallback to JPEG if browser returns PNG for WebP
+    // Progressive compression across quality and scale steps so every photo
+    // safely fits below Firestore's 1 MiB document limit on the Spark free plan.
     const formats: Array<"image/webp" | "image/jpeg"> = [
       "image/webp",
       "image/jpeg",
     ];
-    for (const mime of formats) {
-      for (const quality of [0.84, 0.72, 0.6, 0.48]) {
-        const dataUrl = canvas.toDataURL(mime, quality);
-        if (!dataUrl.startsWith(`data:${mime}`)) continue;
-        const approxBytes = Math.ceil((dataUrl.length * 3) / 4);
-        if (approxBytes <= maxBytes || quality === 0.48) {
-          return { dataUrl, mimeType: mime, sizeBytes: approxBytes };
+    for (const scaleFactor of [1, 0.72, 0.5]) {
+      const targetW = Math.max(1, Math.round(width * scaleFactor));
+      const targetH = Math.max(1, Math.round(height * scaleFactor));
+      if (scaleFactor < 1) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+      }
+
+      for (const mime of formats) {
+        for (const quality of [0.84, 0.72, 0.6, 0.45]) {
+          const dataUrl = canvas.toDataURL(mime, quality);
+          if (!dataUrl.startsWith(`data:${mime}`)) continue;
+          const approxBytes = Math.ceil((dataUrl.length * 3) / 4);
+          if (approxBytes <= maxBytes) {
+            return { dataUrl, mimeType: mime, sizeBytes: approxBytes };
+          }
         }
       }
     }
 
-    const fallbackUrl = canvas.toDataURL("image/jpeg", 0.6);
+    const fallbackUrl = canvas.toDataURL("image/jpeg", 0.42);
     return {
       dataUrl: fallbackUrl,
       mimeType: "image/jpeg",

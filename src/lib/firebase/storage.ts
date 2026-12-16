@@ -178,6 +178,35 @@ function resolveDocumentMimeType(file: File): string | null {
   return null;
 }
 
+export const IMAGE_EXTENSION_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  jfif: "image/jpeg",
+  pjpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  avif: "image/avif",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  bmp: "image/bmp",
+};
+
+function resolveImageMimeType(file: File): string | null {
+  const rawMime = (file.type || "").toLowerCase().trim();
+  if (ALLOWED_IMAGE_MIME_TYPES.has(rawMime)) {
+    return rawMime;
+  }
+  if (rawMime === "image/pjpeg") return "image/jpeg";
+  if (rawMime === "image/x-png") return "image/png";
+  if (rawMime.startsWith("image/")) return rawMime;
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  if (ext && IMAGE_EXTENSION_MIME[ext]) {
+    return IMAGE_EXTENSION_MIME[ext];
+  }
+  return null;
+}
+
 export function validateUploadFile(
   file: File,
   allowVideo = false,
@@ -187,8 +216,8 @@ export function validateUploadFile(
     throw new Error("The selected file is empty or unreadable.");
   }
 
-  const mime = (file.type || "").toLowerCase();
-  if (ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+  const imageMime = resolveImageMimeType(file);
+  if (imageMime) {
     if (file.size > MAX_IMAGE_FILE_BYTES) {
       throw new Error(
         `"${file.name}" exceeds the 10 MB image upload limit (${(
@@ -197,8 +226,10 @@ export function validateUploadFile(
         ).toFixed(1)} MB).`
       );
     }
-    return { kind: "image", mimeType: mime };
+    return { kind: "image", mimeType: imageMime };
   }
+
+  const mime = (file.type || "").toLowerCase();
 
   if (allowVideo && ALLOWED_VIDEO_MIME_TYPES.has(mime)) {
     if (file.size > MAX_VIDEO_FILE_BYTES) {
@@ -683,9 +714,12 @@ export async function cleanupUnusedMediaUrls(
   });
 
   if (blogsStoreSnap?.exists()) {
-    const posts = blogsStoreSnap.data().posts;
-    if (Array.isArray(posts)) {
-      posts.forEach((post: { images?: unknown[] }) => {
+    const storeData = blogsStoreSnap.data();
+    const rawPosts = Array.isArray(storeData.items)
+      ? storeData.items
+      : storeData.posts;
+    if (Array.isArray(rawPosts)) {
+      rawPosts.forEach((post: { images?: unknown[] }) => {
         if (Array.isArray(post?.images)) {
           post.images.forEach((u) => addRefUrl(u));
         }
