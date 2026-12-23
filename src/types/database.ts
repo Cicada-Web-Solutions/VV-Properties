@@ -8,7 +8,66 @@ export type PropertyType =
   | "Agricultural Land"
   | "Other";
 
-export type AvailabilityStatus = "Available" | "Booked" | "Sold";
+export type AvailabilityStatus =
+  | "Ongoing"
+  | "Sold Out"
+  | "Prelaunch"
+  | "Upcoming";
+
+export function normalizeAvailabilityStatus(
+  raw: unknown,
+  fallbackStatus?: unknown
+): AvailabilityStatus {
+  const canonical = String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
+  if (canonical === "ongoing" || canonical === "available" || canonical === "active") {
+    return "Ongoing";
+  }
+  if (
+    canonical === "sold_out" ||
+    canonical === "sold" ||
+    canonical === "booked" ||
+    canonical === "inactive"
+  ) {
+    return "Sold Out";
+  }
+  if (canonical === "prelaunch" || canonical === "pre_launch") {
+    return "Prelaunch";
+  }
+  if (canonical === "upcoming") {
+    return "Upcoming";
+  }
+
+  if (fallbackStatus !== undefined) {
+    const fb = String(fallbackStatus ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
+    if (fb === "sold_out" || fb === "sold" || fb === "booked" || fb === "inactive") {
+      return "Sold Out";
+    }
+    if (fb === "prelaunch" || fb === "pre_launch") {
+      return "Prelaunch";
+    }
+    if (fb === "upcoming") {
+      return "Upcoming";
+    }
+  }
+
+  return "Ongoing";
+}
+
+export function isPropertyPubliclyVisible(
+  property: Pick<Property, "is_published" | "availability_status">
+): boolean {
+  return (
+    property.is_published === true &&
+    normalizeAvailabilityStatus(property.availability_status) !== "Sold Out"
+  );
+}
 
 export type ReelCategory =
   | "Property Tour"
@@ -380,8 +439,10 @@ export const PROPERTY_TYPES: PropertyType[] = [
 ];
 
 export const AVAILABILITY_STATUSES: AvailabilityStatus[] = [
-  "Available",
-  "Booked",
+  "Ongoing",
+  "Sold Out",
+  "Prelaunch",
+  "Upcoming",
 ];
 
 export const TICKET_PRIORITIES: TicketPriority[] = [

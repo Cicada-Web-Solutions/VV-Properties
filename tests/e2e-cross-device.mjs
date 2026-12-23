@@ -303,19 +303,33 @@ async function main() {
       await pageA.getByText("Admin Security Record Verified").waitFor({ timeout: 15000 });
     });
 
-    // STEP 3: Create Property + Upload Cover + Upload 2 Gallery Photos + Publish
-    await runStep("Device A: Create Property with cover, 2 gallery photos, preset amenity, and Publish", async () => {
+    // STEP 3: Create Property 1 (Ongoing, Featured) + Property 2 (Prelaunch control project) with cover & gallery photos
+    await runStep("Device A: Create Ongoing project (with cover/gallery) and verify all 4 status options in editor", async () => {
       await pageA.getByRole("button", { name: "Properties" }).click();
       await pageA.getByRole("button", { name: "New Property" }).click();
       await pageA.getByRole("heading", { name: "Add New Property" }).waitFor();
 
       const modal = pageA.locator("div.fixed form").first();
+
+      // Verify the Project Status dropdown exposes EXACTLY the four required statuses
+      const statusOptions = await modal
+        .locator("#property-availability-status option")
+        .allTextContents();
+      assert.deepEqual(statusOptions, [
+        "Ongoing",
+        "Sold Out",
+        "Prelaunch",
+        "Upcoming",
+      ]);
+
       await modal.locator("input").nth(0).fill("Emerald Gardens Phase 1");
       // Slug auto-fills as emerald-gardens-phase-1
       await modal.locator('input[placeholder*="Saravanampatti"]').fill("Saravanampatti, Coimbatore");
       await modal.locator('input[placeholder*="6500000"]').fill("8500000");
       await modal.locator('input[placeholder*="₹65 Lakhs"]').fill("₹85 Lakhs");
+      await modal.locator("#property-availability-status").selectOption("Ongoing");
       await modal.locator("textarea").fill("DTCP approved residential plots with wide blacktop roads and 24/7 security.");
+      await modal.getByLabel(/Featured Property/i).check();
 
       // Toggle a preset amenity chip
       await modal.getByRole("button", { name: /24\/7 Security/i }).click();
@@ -335,18 +349,39 @@ async function main() {
       await modal.getByRole("button", { name: "Create Property" }).click();
       await pageA.getByRole("heading", { name: "Add New Property" }).waitFor({ state: "detached", timeout: 20000 });
       await pageA.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 15000 });
+
+      // Create a second control property ("Skyline Villas") with status "Prelaunch" to prove editing one property never alters another
+      await pageA.getByRole("button", { name: "New Property" }).click();
+      await pageA.getByRole("heading", { name: "Add New Property" }).waitFor();
+      const modal2 = pageA.locator("div.fixed form").first();
+      await modal2.locator("input").nth(0).fill("Skyline Villas Control");
+      await modal2.locator('input[placeholder*="Saravanampatti"]').fill("Vadavalli, Coimbatore");
+      await modal2.locator('input[placeholder*="6500000"]').fill("12500000");
+      await modal2.locator('input[placeholder*="₹65 Lakhs"]').fill("₹1.25 Cr");
+      await modal2.locator("#property-availability-status").selectOption("Prelaunch");
+      await modal2.locator("textarea").fill("Boutique luxury villas in Vadavalli with Western Ghats views.");
+      await modal2.getByRole("button", { name: "Create Property" }).click();
+      await pageA.getByRole("heading", { name: "Add New Property" }).waitFor({ state: "detached", timeout: 20000 });
+      await pageA.getByText("Skyline Villas Control").first().waitFor({ timeout: 15000 });
     });
 
-    // STEP 4: Device B (Mobile) verifies new property + uploaded cover & gallery images
-    await runStep("Device B (Mobile): Sees published property & uploaded /api/media images on /properties and detail page", async () => {
+    // STEP 4 (Test 1 — Ongoing): Device B (Mobile) verifies Ongoing project + uploaded cover & gallery images
+    await runStep("Test 1 (Ongoing) — Device B (Mobile): Sees Ongoing project on homepage, /properties & detail page with Ongoing indicator", async () => {
+      await pageB.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
+      await pageB.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 20000 });
+
       await pageB.goto(`${BASE_URL}/properties`, { waitUntil: "domcontentloaded" });
       await pageB.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 20000 });
       await pageB.getByText("₹85 Lakhs").first().waitFor({ timeout: 10000 });
 
+      const emeraldCard = pageB.locator('a[href="/properties/emerald-gardens-phase-1"]').first();
+      await emeraldCard.getByText("Ongoing", { exact: true }).waitFor({ timeout: 10000 });
+
+      const controlCard = pageB.locator('a[href="/properties/skyline-villas-control"]').first();
+      await controlCard.getByText("Prelaunch", { exact: true }).waitFor({ timeout: 10000 });
+
       // Verify uploaded cover image returns HTTP 200 and loads cleanly on Mobile
-      const cardImg = pageB
-        .locator('a[href="/properties/emerald-gardens-phase-1"] img')
-        .first();
+      const cardImg = emeraldCard.locator("img").first();
       await cardImg.scrollIntoViewIfNeeded();
       await pageB.waitForFunction(
         () => {
@@ -378,6 +413,7 @@ async function main() {
         waitUntil: "domcontentloaded",
       });
       await pageB.getByRole("heading", { name: "Emerald Gardens Phase 1" }).waitFor({ timeout: 20000 });
+      await pageB.getByText("Ongoing", { exact: true }).first().waitFor({ timeout: 10000 });
       await pageB.getByText("24/7 Security", { exact: true }).first().waitFor({ timeout: 10000 });
 
       // Confirm 3 thumbnail images exist and load cleanly in PropertyGallery
@@ -385,42 +421,184 @@ async function main() {
       assert.equal(thumbCount, 3, `Expected 3 uploaded gallery thumbnails, found ${thumbCount}`);
     });
 
-    // STEP 5: Device A edits price, description, and sets Availability -> Sold
-    await runStep("Device A: Edits property price, description, and changes availability to Sold", async () => {
-      await pageA.getByRole("button", { name: "Edit" }).first().click();
-      await pageA.getByRole("heading", { name: "Edit Property" }).waitFor();
-
+    // Helper to open Edit modal for a specific property title on Device A
+    const editPropertyOnAdmin = async (propTitle, updates) => {
+      const card = pageA
+        .locator("div.group.rounded-2xl")
+        .filter({ hasText: propTitle })
+        .first();
+      await card.getByRole("button", { name: "Edit" }).click();
+      await pageA.getByRole("heading", { name: "Edit Property" }).waitFor({ timeout: 15000 });
       const modal = pageA.locator("div.fixed form").first();
-      await modal.locator('input[placeholder*="6500000"]').fill("9200000");
-      await modal.locator('input[placeholder*="₹65 Lakhs"]').fill("₹92 Lakhs");
-      await modal.locator("select").nth(1).selectOption("Sold");
-      await modal
-        .locator("textarea")
-        .fill("Updated premium DTCP approved plots near Saravanampatti IT corridor.");
-
+      if (updates.price !== undefined) {
+        await modal.locator('input[placeholder*="6500000"]').fill(updates.price);
+      }
+      if (updates.priceLabel !== undefined) {
+        await modal.locator('input[placeholder*="₹65 Lakhs"]').fill(updates.priceLabel);
+      }
+      if (updates.status !== undefined) {
+        await modal.locator("#property-availability-status").selectOption(updates.status);
+      }
+      if (updates.description !== undefined) {
+        await modal.locator("textarea").fill(updates.description);
+      }
       await modal.getByRole("button", { name: "Save Changes" }).click();
       await pageA.getByRole("heading", { name: "Edit Property" }).waitFor({ state: "detached", timeout: 20000 });
+    };
+
+    // STEP 5 (Test 2 — Sold Out): Device A changes Emerald Gardens -> Sold Out & verifies admin persistence
+    await runStep("Test 2 (Sold Out) — Device A: Changes project to Sold Out, persists after reload, leaves control property untouched", async () => {
+      await editPropertyOnAdmin("Emerald Gardens Phase 1", {
+        price: "9200000",
+        priceLabel: "₹92 Lakhs",
+        status: "Sold Out",
+        description: "Updated premium DTCP approved plots near Saravanampatti IT corridor.",
+      });
+
+      // Reload Admin Dashboard to verify Firestore persistence
+      await pageA.reload({ waitUntil: "domcontentloaded" });
+      await pageA.getByRole("button", { name: "Properties" }).click();
+
+      const emeraldAdminCard = pageA
+        .locator("div.group.rounded-2xl")
+        .filter({ hasText: "Emerald Gardens Phase 1" })
+        .first();
+      await emeraldAdminCard.getByText("Sold Out", { exact: true }).waitFor({ timeout: 15000 });
+      await emeraldAdminCard.getByText("Hidden Publicly", { exact: true }).waitFor({ timeout: 10000 });
+
+      // Control property must STILL be Prelaunch (unchanged)
+      const controlAdminCard = pageA
+        .locator("div.group.rounded-2xl")
+        .filter({ hasText: "Skyline Villas Control" })
+        .first();
+      await controlAdminCard.getByText("Prelaunch", { exact: true }).waitFor({ timeout: 10000 });
     });
 
-    // STEP 6: Device B (Mobile) verifies updated price, description, Sold status & reload persistence
-    await runStep("Device B (Mobile): Receives updated price, description, Sold badge and persists after reload", async () => {
-      // Wait for live update or reload to verify both live + persisted SSR
-      await pageB.getByText("₹92 Lakhs").first().waitFor({ timeout: 15000 });
+    // STEP 6 (Test 2 — Sold Out): Device B (Mobile) verifies complete public hiding across ALL public surfaces
+    await runStep("Test 2 (Sold Out) — Device B (Mobile): Disappears live & after reload from detail page, /properties, homepage & similar projects", async () => {
+      // pageB is currently open on /properties/emerald-gardens-phase-1 -> live listener must hide it immediately
+      await pageB.getByText("This listing is no longer available").waitFor({ timeout: 15000 });
+      assert.equal(
+        await pageB.getByText("Updated premium DTCP approved plots").count(),
+        0,
+        "Live unavailable view must not reveal sold-out description"
+      );
+
+      // Direct URL visit to sold-out detail page must return 404 and not leak project info
+      const detailResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+        waitUntil: "domcontentloaded",
+      });
+      assert.equal(detailResp?.status(), 404, "Direct URL for Sold Out project should return HTTP 404");
+      const detailHtml = await pageB.content();
+      assert.ok(
+        !detailHtml.includes("Emerald Gardens Phase 1"),
+        "404 HTML must not leak Sold Out project title"
+      );
+      assert.ok(
+        !detailHtml.includes("₹92 Lakhs"),
+        "404 HTML must not leak Sold Out project price"
+      );
+
+      // Must NOT appear in /properties catalogue
+      await pageB.goto(`${BASE_URL}/properties`, { waitUntil: "domcontentloaded" });
+      await pageB.getByText("Skyline Villas Control").first().waitFor({ timeout: 15000 });
+      assert.equal(
+        await pageB.getByText("Emerald Gardens Phase 1").count(),
+        0,
+        "Sold Out project must not appear in /properties"
+      );
+
+      // Must NOT appear on Homepage (Featured Ticker or Featured Properties section)
+      await pageB.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
+      await pageB.getByText("Skyline Villas Control").first().waitFor({ timeout: 15000 });
+      assert.equal(
+        await pageB.getByText("Emerald Gardens Phase 1").count(),
+        0,
+        "Sold Out project must not appear on homepage"
+      );
+
+      // Must NOT appear in Related/Similar properties on another project's detail page
+      await pageB.goto(`${BASE_URL}/properties/skyline-villas-control`, {
+        waitUntil: "domcontentloaded",
+      });
+      await pageB.getByRole("heading", { name: "Skyline Villas Control" }).waitFor({ timeout: 15000 });
+      assert.equal(
+        await pageB.getByText("Emerald Gardens Phase 1").count(),
+        0,
+        "Sold Out project must not appear in similar/related projects"
+      );
+    });
+
+    // STEP 6b (Test 3 — Prelaunch): Device A changes Emerald Gardens from Sold Out -> Prelaunch; Device B verifies Prelaunch badge & detail page
+    await runStep("Test 3 (Prelaunch) — Device A -> Device B: Restores Sold Out project as Prelaunch, displays Prelaunch badge, detail page works & persists", async () => {
+      await editPropertyOnAdmin("Emerald Gardens Phase 1", {
+        status: "Prelaunch",
+      });
+
+      await pageB.goto(`${BASE_URL}/properties`, { waitUntil: "domcontentloaded" });
+      const emeraldCard = pageB.locator('a[href="/properties/emerald-gardens-phase-1"]').first();
+      await emeraldCard.waitFor({ timeout: 15000 });
+      await emeraldCard.getByText("Prelaunch", { exact: true }).waitFor({ timeout: 10000 });
+      await emeraldCard.getByText("₹92 Lakhs").waitFor({ timeout: 10000 });
+
+      const detailResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+        waitUntil: "domcontentloaded",
+      });
+      assert.equal(detailResp?.status(), 200);
+      await pageB.getByRole("heading", { name: "Emerald Gardens Phase 1" }).waitFor({ timeout: 15000 });
+      await pageB.getByText("Prelaunch", { exact: true }).first().waitFor({ timeout: 10000 });
       await pageB
         .getByText("Updated premium DTCP approved plots near Saravanampatti IT corridor.")
         .first()
-        .waitFor({ timeout: 15000 });
-      await pageB.getByText("Sold", { exact: true }).first().waitFor({ timeout: 15000 });
+        .waitFor({ timeout: 10000 });
 
-      // Full page refresh on Mobile detail page
+      // Full reload persistence check
       await pageB.reload({ waitUntil: "domcontentloaded" });
-      await pageB.getByText("₹92 Lakhs").first().waitFor({ timeout: 15000 });
-      await pageB.getByText("Sold", { exact: true }).first().waitFor({ timeout: 15000 });
+      await pageB.getByText("Prelaunch", { exact: true }).first().waitFor({ timeout: 15000 });
+    });
 
-      // Also check /properties listing shows Sold badge after refresh
+    // STEP 6c (Test 4 — Upcoming): Device A changes Emerald Gardens -> Upcoming; Device B verifies Upcoming badge & detail page
+    await runStep("Test 4 (Upcoming) — Device A -> Device B: Changes project to Upcoming, displays Upcoming badge, detail page works & persists", async () => {
+      await editPropertyOnAdmin("Emerald Gardens Phase 1", {
+        status: "Upcoming",
+      });
+
+      // Live Firestore listener updates detail page badge without reload
+      await pageB.getByText("Upcoming", { exact: true }).first().waitFor({ timeout: 15000 });
+
+      // Full reload on detail page
+      await pageB.reload({ waitUntil: "domcontentloaded" });
+      await pageB.getByText("Upcoming", { exact: true }).first().waitFor({ timeout: 15000 });
+
+      // Verify Upcoming badge on /properties catalogue
       await pageB.goto(`${BASE_URL}/properties`, { waitUntil: "domcontentloaded" });
-      await pageB.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 15000 });
-      await pageB.getByText("Sold", { exact: true }).first().waitFor({ timeout: 15000 });
+      const emeraldCard = pageB.locator('a[href="/properties/emerald-gardens-phase-1"]').first();
+      await emeraldCard.waitFor({ timeout: 15000 });
+      await emeraldCard.getByText("Upcoming", { exact: true }).waitFor({ timeout: 10000 });
+    });
+
+    // STEP 6d (Draft independence): Unpublish project -> hidden publicly regardless of Upcoming status; republish -> returns
+    await runStep("Draft Control — Device A -> Device B: Draft project stays hidden publicly regardless of status", async () => {
+      const emeraldAdminCard = pageA
+        .locator("div.group.rounded-2xl")
+        .filter({ hasText: "Emerald Gardens Phase 1" })
+        .first();
+      await emeraldAdminCard.getByRole("button", { name: "Unpublish" }).click();
+      await emeraldAdminCard.getByText("Draft", { exact: true }).waitFor({ timeout: 15000 });
+
+      const draftResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+        waitUntil: "domcontentloaded",
+      });
+      assert.equal(draftResp?.status(), 404, "Draft property must return HTTP 404");
+
+      await emeraldAdminCard.getByRole("button", { name: "Publish" }).click();
+      await emeraldAdminCard.getByText("Published", { exact: true }).waitFor({ timeout: 15000 });
+
+      const repubResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+        waitUntil: "domcontentloaded",
+      });
+      assert.equal(repubResp?.status(), 200, "Republished Upcoming property must return HTTP 200");
+      await pageB.getByText("Upcoming", { exact: true }).first().waitFor({ timeout: 10000 });
     });
 
     // STEP 7: Hero Banner upload & homepage sync

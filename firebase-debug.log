@@ -1,0 +1,32 @@
+[debug] [2026-12-22T14:43:37.117Z] ----------------------------------------------------------------------
+[debug] [2026-12-22T14:43:37.119Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Umesh\AppData\Local\npm-cache\_npx\a2c365da195827f4\node_modules\firebase-tools\lib\bin\firebase.js emulators:exec --only auth,firestore,storage --project v-v-properties node tests/firebase-integration.mjs
+[debug] [2026-12-22T14:43:37.120Z] CLI Version:   13.35.1
+[debug] [2026-12-22T14:43:37.120Z] Platform:      win32
+[debug] [2026-12-22T14:43:37.120Z] Node Version:  v22.18.0
+[debug] [2026-12-22T14:43:37.120Z] Time:          Tue Dec 22 2026 20:13:37 GMT+0530 (India Standard Time)
+[debug] [2026-12-22T14:43:37.120Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-22T14:43:37.123Z] >>> [apiv2][query] GET https://firebase-public.firebaseio.com/cli.json [none]
+[debug] [2026-12-22T14:43:37.291Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] Failed to authenticate, have you run firebase login?
+[warn] !  emulators: You are not currently authenticated so some features may not work correctly. Please run firebase login to authenticate the CLI. 
+[debug] [2026-12-22T14:43:37.343Z] openjdk version "21.0.7" 2025-04-15 LTS
+
+[debug] [2026-12-22T14:43:37.344Z] OpenJDK Runtime Environment Temurin-21.0.7+6 (build 21.0.7+6-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.7+6 (build 21.0.7+6-LTS, mixed mode, sharing)
+
+[debug] [2026-12-22T14:43:37.360Z] Parsed Java major version: 21
+[info] i  emulators: Starting emulators: auth, firestore, storage {"metadata":{"emulator":{"name":"hub"},"message":"Starting emulators: auth, firestore, storage"}}
+[debug] [2026-12-22T14:43:37.369Z] [logging] Logging Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-12-22T14:43:37.370Z] [auth] Authentication Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-12-22T14:43:37.370Z] [firestore] Firestore Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-12-22T14:43:37.370Z] [firestore.websocket] websocket server for firestore only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-12-22T14:43:37.370Z] [storage] Storage Emulator only supports listening on one address (127.0.0.1). Not listening on ::1
+[debug] [2026-12-22T14:43:37.370Z] assigned listening specs for emulators {"user":{"hub":[{"address":"127.0.0.1","family":"IPv4","port":4400},{"address":"::1","family":"IPv6","port":4400}],"logging":[{"address":"127.0.0.1","family":"IPv4","port":4500}],"auth":[{"address":"127.0.0.1","family":"IPv4","port":9099}],"firestore":[{"address":"127.0.0.1","family":"IPv4","port":8080}],"firestore.websocket":[{"address":"127.0.0.1","family":"IPv4","port":9150}],"storage":[{"address":"127.0.0.1","family":"IPv4","port":9199}]},"metadata":{"message":"assigned listening specs for emulators"}}
+[debug] [2026-12-22T14:43:37.373Z] [hub] writing locator at C:\Users\Umesh\AppData\Local\Temp\hub-v-v-properties.json
+[info] i  firestore: downloading cloud-firestore-emulator-v1.19.8.jar... {"metadata":{"emulator":{"name":"firestore"},"message":"downloading cloud-firestore-emulator-v1.19.8.jar..."}}
+[debug] [2026-12-22T14:43:37.380Z] >>> [apiv2][query] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar 
+[debug] [2026-12-22T14:43:38.375Z] <<< [apiv2][status] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar 200
+[debug] [2026-12-22T14:43:38.375Z] <<< [apiv2][body] GET https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar [stream]
+[debug] [2026-12-22T14:43:38.777Z] <<< [apiv2][status] GET https://firebase-public.firebaseio.com/cli.json 200
+[debug] [2026-12-22T14:43:38.777Z] <<< [apiv2][body] GET https://firebase-public.firebaseio.com/cli.json {"cloudBuildErrorAfter":1594252800000,"cloudBuildWarnAfter":1590019200000,"defaultNode10After":1594252800000,"minVersion":"3.0.5","node8DeploysDisabledAfter":1613390400000,"node8RuntimeDisabledAfter":1615809600000,"node8WarnAfter":1600128000000}

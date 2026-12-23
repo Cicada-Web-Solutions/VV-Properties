@@ -70,7 +70,9 @@ export const propertySchema = z.object({
   area_value: z.coerce.number().min(0).optional().nullable(),
   area_unit: z.string().trim().min(1).max(30).default("sq ft"),
   plot_dimensions: z.string().trim().max(80).optional().nullable(),
-  availability_status: z.enum(["Available", "Booked", "Sold"]).default("Available"),
+  availability_status: z
+    .enum(["Ongoing", "Sold Out", "Prelaunch", "Upcoming"])
+    .default("Ongoing"),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(true),
   amenities: z.array(z.string().trim().min(1)).default([]),

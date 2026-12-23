@@ -5,15 +5,16 @@ import {
   DEMO_PROPERTIES,
   DEMO_REELS,
 } from "@/lib/data/demo-data";
-import type {
-  BlogPost,
-  Enquiry,
-  Property,
-  Reel,
-  SiteCopy,
-  SiteSettings,
-  SupportTicket,
-  Testimonial,
+import {
+  normalizeAvailabilityStatus,
+  type BlogPost,
+  type Enquiry,
+  type Property,
+  type Reel,
+  type SiteCopy,
+  type SiteSettings,
+  type SupportTicket,
+  type Testimonial,
 } from "@/types/database";
 
 export interface PreviewState {
@@ -54,7 +55,12 @@ export const previewStore = {
       const parsed = JSON.parse(raw) as Partial<PreviewState>;
       return {
         properties: Array.isArray(parsed.properties)
-          ? parsed.properties
+          ? parsed.properties.map((p) => ({
+              ...p,
+              availability_status: normalizeAvailabilityStatus(
+                p.availability_status
+              ),
+            }))
           : [...DEMO_PROPERTIES],
         reels: Array.isArray(parsed.reels) ? parsed.reels : [...DEMO_REELS],
         blogs: Array.isArray(parsed.blogs) ? parsed.blogs : [...DEMO_BLOGS],

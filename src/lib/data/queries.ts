@@ -25,6 +25,7 @@ import {
   mapFirestoreTestimonial,
 } from "@/lib/firebase/repository";
 import {
+  isPropertyPubliclyVisible,
   type BlogPost,
   type Property,
   type PropertyFilterParams,
@@ -55,21 +56,21 @@ async function queryPublishedPropertiesSnapshot(
   db: Firestore
 ): Promise<QuerySnapshot<DocumentData> | null> {
   try {
-    // Primary query matching hardened firestore.rules:
-    // surfaces ALL published properties (Available, Booked, Sold)
+    // Primary query matching both live Firebase Console rules and repo firestore.rules:
+    // returns only published, active (Ongoing, Prelaunch, Upcoming) projects;
+    // Drafts (`status == 'draft'`) and Sold Out (`status == 'sold_out'`) are excluded.
     return await getDocs(
-      query(collection(db, "properties"), where("is_published", "==", true))
+      query(
+        collection(db, "properties"),
+        where("status", "==", "active"),
+        where("is_published", "==", true)
+      )
     );
   } catch {
-    // Backwards-compatible fallback when live Firebase Console still has older
-    // `status == 'active' && is_published != false` rules deployed
+    // Fallback for environments where rules filter on `is_published == true` only
     try {
       return await getDocs(
-        query(
-          collection(db, "properties"),
-          where("status", "==", "active"),
-          where("is_published", "==", true)
-        )
+        query(collection(db, "properties"), where("is_published", "==", true))
       );
     } catch {
       return null;
@@ -109,13 +110,11 @@ export async function getPublishedProperties(
   filters: PropertyFilterParams = {}
 ): Promise<PropertyQueryResult> {
   const demoFallback = () => {
+    const visibleDemo = DEMO_PROPERTIES.filter(isPropertyPubliclyVisible);
     const locations = Array.from(
-      new Set(DEMO_PROPERTIES.map((p) => p.location))
+      new Set(visibleDemo.map((p) => p.location))
     ).sort();
-    const { filtered, total } = filterAndSortProperties(
-      DEMO_PROPERTIES,
-      filters
-    );
+    const { filtered, total } = filterAndSortProperties(visibleDemo, filters);
     return { properties: filtered, total, locations, usingDemoData: true };
   };
 
@@ -148,7 +147,7 @@ export async function getPublishedProperties(
 
     const mapped = snap.docs
       .map((d) => mapFirestoreProperty(d.id, d.data()))
-      .filter((p) => p.is_published !== false);
+      .filter(isPropertyPubliclyVisible);
 
     const locations = Array.from(
       new Set(mapped.map((p) => p.location).filter(Boolean))
@@ -161,13 +160,14 @@ export async function getPublishedProperties(
 }
 
 export function getDemoPropertyBySlug(slug: string): Property | null {
-  return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+  const match = DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+  return match && isPropertyPubliclyVisible(match) ? match : null;
 }
 
 export const getPropertyBySlug = cache(
   async (slug: string): Promise<Property | null> => {
     if (!isFirebaseConfigured) {
-      return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+      return getDemoPropertyBySlug(slug);
     }
 
     await connection();
@@ -175,26 +175,26 @@ export const getPropertyBySlug = cache(
     try {
       const { db } = getFirebaseServices();
       if (!db) {
-        return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+        return getDemoPropertyBySlug(slug);
       }
 
-      // 1. Primary slug query matching hardened rules (Available, Booked, Sold)
+      // 1. Primary slug query matching live & hardened rules (published + active/non-sold-out)
       let snap = await getDocs(
         query(
           collection(db, "properties"),
           where("slug", "==", slug),
+          where("status", "==", "active"),
           where("is_published", "==", true),
           fbLimit(1)
         )
       ).catch(() => null);
 
-      // 2. Fallback for older deployed rules requiring status == 'active'
+      // 2. Fallback for environments with legacy `is_published == true` rules only
       if (!snap) {
         snap = await getDocs(
           query(
             collection(db, "properties"),
             where("slug", "==", slug),
-            where("status", "==", "active"),
             where("is_published", "==", true),
             fbLimit(1)
           )
@@ -204,18 +204,19 @@ export const getPropertyBySlug = cache(
       if (snap && !snap.empty) {
         const docSnap = snap.docs[0];
         const prop = mapFirestoreProperty(docSnap.id, docSnap.data());
-        if (prop.is_published) {
+        if (isPropertyPubliclyVisible(prop)) {
           return prop;
         }
+        return null;
       }
 
-      // 3. Direct document ID fallback in case URL uses Firestore doc ID
+      // 3. Direct document ID fallback in case URL uses Firestore doc ID (still enforces visibility)
       const byIdSnap = await getDoc(doc(db, "properties", slug)).catch(
         () => null
       );
       if (byIdSnap?.exists()) {
         const prop = mapFirestoreProperty(byIdSnap.id, byIdSnap.data());
-        if (prop.is_published) {
+        if (isPropertyPubliclyVisible(prop)) {
           return prop;
         }
         return null;
@@ -225,7 +226,7 @@ export const getPropertyBySlug = cache(
       if (await hasLiveFirebaseDatabase(db)) {
         return null;
       }
-      return DEMO_PROPERTIES.find((p) => p.slug === slug) ?? null;
+      return getDemoPropertyBySlug(slug);
     } catch {
       return null;
     }

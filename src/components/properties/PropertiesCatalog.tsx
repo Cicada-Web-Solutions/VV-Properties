@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BUDGET_RANGES,
   PROPERTY_TYPES,
+  isPropertyPubliclyVisible,
   type Property,
   type PropertyType,
 } from "@/types/database";
@@ -50,6 +51,7 @@ export function PropertiesCatalog({
   const currentMinPrice = searchParams.get("minPrice") ?? "";
   const currentMaxPrice = searchParams.get("maxPrice") ?? "";
   const currentBudget = searchParams.get("budget") ?? "";
+  const currentStatus = searchParams.get("status") ?? "";
   const currentFeatured = searchParams.get("featured") === "true";
   const currentSort = (searchParams.get("sort") ?? "featured") as
     | "featured"
@@ -58,15 +60,16 @@ export function PropertiesCatalog({
     | "price_desc";
   const currentPage = Number(searchParams.get("page") ?? "1") || 1;
 
-  let activeProperties = properties;
+  let activeProperties = properties.filter(isPropertyPubliclyVisible);
   let activeTotal = total;
   let activeLocations = locations;
 
   if (liveRawProperties !== null) {
+    const visibleLive = liveRawProperties.filter(isPropertyPubliclyVisible);
     const scopedByAllowed =
       allowedTypes && allowedTypes.length > 0
-        ? liveRawProperties.filter((p) => allowedTypes.includes(p.property_type))
-        : liveRawProperties;
+        ? visibleLive.filter((p) => allowedTypes.includes(p.property_type))
+        : visibleLive;
 
     activeLocations = Array.from(
       new Set(scopedByAllowed.map((p) => p.location).filter(Boolean))
@@ -79,6 +82,7 @@ export function PropertiesCatalog({
       location: currentLocation,
       propertyType: currentType as PropertyType | "All",
       propertyTypes: allowedTypes,
+      availability: currentStatus || undefined,
       budgetRange: currentBudget || undefined,
       minPrice: minNum !== undefined && !Number.isNaN(minNum) ? minNum : undefined,
       maxPrice: maxNum !== undefined && !Number.isNaN(maxNum) ? maxNum : undefined,

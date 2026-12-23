@@ -30,13 +30,14 @@ import {
   mapFirestoreSiteCopy,
   mapFirestoreTestimonial,
 } from "@/lib/firebase/repository";
-import type {
-  BlogPost,
-  Property,
-  Reel,
-  SiteCopy,
-  SiteSettings,
-  Testimonial,
+import {
+  isPropertyPubliclyVisible,
+  type BlogPost,
+  type Property,
+  type Reel,
+  type SiteCopy,
+  type SiteSettings,
+  type Testimonial,
 } from "@/types/database";
 
 interface LiveDataContextValue {
@@ -85,7 +86,7 @@ export function LiveDataProvider({
         setSettings(snap.settings);
         setSiteCopy(snap.siteCopy);
         setHasGlobalSettings(true);
-        setRawProperties(snap.properties);
+        setRawProperties(snap.properties.filter(isPropertyPubliclyVisible));
         setRawReels(snap.reels);
         setRawTestimonials(snap.testimonials);
         setRawBlogs(snap.blogs);
@@ -135,12 +136,11 @@ export function LiveDataProvider({
       () => {}
     );
 
-    // 2. Live Published Properties (Available, Booked, Sold; Drafts excluded)
+    // 2. Live Publicly Visible Properties (Ongoing, Prelaunch, Upcoming; Sold Out & Drafts excluded)
     const subscribePropertiesFallback = () => {
       if (!active || unsubPropsFallback) return;
       const fallbackQuery = query(
         collection(db, "properties"),
-        where("status", "==", "active"),
         where("is_published", "==", true)
       );
       unsubPropsFallback = onSnapshot(
@@ -149,7 +149,7 @@ export function LiveDataProvider({
           if (!active) return;
           const mapped = snap.docs
             .map((d) => mapFirestoreProperty(d.id, d.data()))
-            .filter((p) => p.is_published !== false);
+            .filter(isPropertyPubliclyVisible);
           setRawProperties(mapped);
         },
         (err) => {
@@ -163,6 +163,7 @@ export function LiveDataProvider({
 
     const propsQuery = query(
       collection(db, "properties"),
+      where("status", "==", "active"),
       where("is_published", "==", true)
     );
     const unsubProps = onSnapshot(
@@ -171,12 +172,12 @@ export function LiveDataProvider({
         if (!active) return;
         const mapped = snap.docs
           .map((d) => mapFirestoreProperty(d.id, d.data()))
-          .filter((p) => p.is_published !== false);
+          .filter(isPropertyPubliclyVisible);
         setRawProperties(mapped);
       },
       (err) => {
         if (err.code === "permission-denied") {
-          // Gracefully fall back if older Console rules requiring status == 'active' are still active
+          // Gracefully fall back if rules allow `is_published == true` directly
           subscribePropertiesFallback();
         } else {
           console.warn(
@@ -380,9 +381,9 @@ export function useLiveBlogs(fallback: BlogPost[]): BlogPost[] {
 export function useLiveProperties(fallback: Property[]): Property[] {
   const ctx = useContext(LiveDataContext);
   if (ctx.properties !== null) {
-    return ctx.properties.filter((p) => p.is_published !== false);
+    return ctx.properties.filter(isPropertyPubliclyVisible);
   }
-  return fallback;
+  return fallback.filter(isPropertyPubliclyVisible);
 }
 
 export function useLivePropertiesRaw(): Property[] | null {
@@ -395,16 +396,24 @@ export function useLivePropertyBySlug(
 ): { property: Property; removed: boolean } {
   const ctx = useContext(LiveDataContext);
   if (ctx.properties === null) {
+    if (!isPropertyPubliclyVisible(fallback)) {
+      return { property: fallback, removed: true };
+    }
     return { property: fallback, removed: false };
   }
   const match = ctx.properties.find(
-    (p) => p.slug === slug || p.id === slug || p.id === fallback.id
+    (p) =>
+      isPropertyPubliclyVisible(p) &&
+      (p.slug === slug || p.id === slug || p.id === fallback.id)
   );
   if (match) {
     return { property: match, removed: false };
   }
-  // If live properties loaded from Firebase and this non-demo property is no longer published/present
+  // If live properties loaded from Firebase and this non-demo property is sold out, unpublished, or deleted
   if (!fallback.is_demo) {
+    return { property: fallback, removed: true };
+  }
+  if (!isPropertyPubliclyVisible(fallback)) {
     return { property: fallback, removed: true };
   }
   return { property: fallback, removed: false };

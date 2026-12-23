@@ -64,7 +64,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 2850,
     area_unit: "sq ft",
     plot_dimensions: "40 ft × 60 ft (2,400 sq ft land)",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: true,
     is_published: true,
     amenities: [
@@ -133,7 +133,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 2178,
     area_unit: "sq ft",
     plot_dimensions: "36 ft × 60.5 ft (5 Cents)",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: true,
     is_published: true,
     amenities: [
@@ -192,7 +192,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 2200,
     area_unit: "sq ft",
     plot_dimensions: "35 ft × 55 ft",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: true,
     is_published: true,
     amenities: [
@@ -251,7 +251,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 3600,
     area_unit: "sq ft",
     plot_dimensions: "50 ft Frontage",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: false,
     is_published: true,
     amenities: [
@@ -301,7 +301,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 2.5,
     area_unit: "Acres",
     plot_dimensions: "Direct Tar Road Frontage",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: false,
     is_published: true,
     amenities: [
@@ -350,7 +350,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 1,
     area_unit: "Acre",
     plot_dimensions: "Managed Acreage Parcels",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: false,
     is_published: true,
     amenities: [
@@ -400,7 +400,7 @@ export const DEMO_PROPERTIES: Property[] = [
     area_value: 1680,
     area_unit: "sq ft",
     plot_dimensions: "3 BHK · East Facing",
-    availability_status: "Available",
+    availability_status: "Ongoing",
     is_featured: false,
     is_published: true,
     amenities: [

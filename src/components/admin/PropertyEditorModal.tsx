@@ -6,6 +6,7 @@ import {
   AVAILABILITY_STATUSES,
   PRESET_AMENITIES,
   PROPERTY_TYPES,
+  normalizeAvailabilityStatus,
   type AvailabilityStatus,
   type Property,
   type PropertyType,
@@ -80,7 +81,9 @@ export function PropertyEditorModal({
   );
   const [availabilityStatus, setAvailabilityStatus] =
     useState<AvailabilityStatus>(
-      property?.availability_status === "Booked" ? "Booked" : "Available"
+      property
+        ? normalizeAvailabilityStatus(property.availability_status)
+        : "Ongoing"
     );
   const [isFeatured, setIsFeatured] = useState(property?.is_featured ?? false);
   const [isPublished, setIsPublished] = useState(
@@ -587,10 +590,14 @@ export function PropertyEditorModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1">
-                Availability
+              <label
+                htmlFor="property-availability-status"
+                className="block text-xs font-medium uppercase tracking-wider text-[#737373] mb-1"
+              >
+                Project Status
               </label>
               <select
+                id="property-availability-status"
                 value={availabilityStatus}
                 onChange={(e) =>
                   setAvailabilityStatus(e.target.value as AvailabilityStatus)
