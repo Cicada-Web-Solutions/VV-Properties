@@ -9,5 +9,8 @@ export async function GET(request: NextRequest) {
     settings.google_place_id;
   const fresh = request.nextUrl.searchParams.get("fresh") === "1";
   const payload = await getGoogleReviews(placeId, fresh);
-  return NextResponse.json(payload);
+  return NextResponse.json({
+    ...payload,
+    fetchedAt: new Date().toISOString(),
+  });
 }
