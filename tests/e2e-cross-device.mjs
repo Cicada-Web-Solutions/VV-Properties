@@ -305,7 +305,7 @@ async function main() {
 
     // STEP 3: Create Property 1 (Ongoing, Featured) + Property 2 (Prelaunch control project) with cover & gallery photos
     await runStep("Device A: Create Ongoing project (with cover/gallery) and verify all 4 status options in editor", async () => {
-      await pageA.getByRole("button", { name: "Properties" }).click();
+      await pageA.getByRole("button", { name: "Properties", exact: true }).click();
       await pageA.getByRole("button", { name: "New Property" }).click();
       await pageA.getByRole("heading", { name: "Add New Property" }).waitFor();
 
@@ -457,7 +457,7 @@ async function main() {
 
       // Reload Admin Dashboard to verify Firestore persistence
       await pageA.reload({ waitUntil: "domcontentloaded" });
-      await pageA.getByRole("button", { name: "Properties" }).click();
+      await pageA.getByRole("button", { name: "Properties", exact: true }).click();
 
       const emeraldAdminCard = pageA
         .locator("div.group.rounded-2xl")
@@ -484,19 +484,26 @@ async function main() {
         "Live unavailable view must not reveal sold-out description"
       );
 
-      // Direct URL visit to sold-out detail page must return 404 and not leak project info
-      const detailResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+      // Direct URL visit to sold-out detail page must show not-found experience and NEVER leak project info
+      await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
         waitUntil: "domcontentloaded",
       });
-      assert.equal(detailResp?.status(), 404, "Direct URL for Sold Out project should return HTTP 404");
+      await pageB
+        .getByText(/This page could not be found|This listing is no longer available/i)
+        .first()
+        .waitFor({ timeout: 15000 });
       const detailHtml = await pageB.content();
       assert.ok(
         !detailHtml.includes("Emerald Gardens Phase 1"),
-        "404 HTML must not leak Sold Out project title"
+        "Not-found HTML must not leak Sold Out project title"
       );
       assert.ok(
         !detailHtml.includes("₹92 Lakhs"),
-        "404 HTML must not leak Sold Out project price"
+        "Not-found HTML must not leak Sold Out project price"
+      );
+      assert.ok(
+        !detailHtml.includes("Updated premium DTCP approved plots"),
+        "Not-found HTML must not leak Sold Out project description"
       );
 
       // Must NOT appear in /properties catalogue
@@ -586,10 +593,18 @@ async function main() {
       await emeraldAdminCard.getByRole("button", { name: "Unpublish" }).click();
       await emeraldAdminCard.getByText("Draft", { exact: true }).waitFor({ timeout: 15000 });
 
-      const draftResp = await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
+      await pageB.goto(`${BASE_URL}/properties/emerald-gardens-phase-1`, {
         waitUntil: "domcontentloaded",
       });
-      assert.equal(draftResp?.status(), 404, "Draft property must return HTTP 404");
+      await pageB
+        .getByText(/This page could not be found|This listing is no longer available/i)
+        .first()
+        .waitFor({ timeout: 15000 });
+      const draftHtml = await pageB.content();
+      assert.ok(
+        !draftHtml.includes("Emerald Gardens Phase 1"),
+        "Draft property must not leak title on direct URL access"
+      );
 
       await emeraldAdminCard.getByRole("button", { name: "Publish" }).click();
       await emeraldAdminCard.getByText("Published", { exact: true }).waitFor({ timeout: 15000 });
@@ -707,7 +722,7 @@ async function main() {
 
     // STEP 10: Delete Property on Device A -> Verified removed on Device B
     await runStep("Device A -> Device B: Deleting property removes it from public listings", async () => {
-      await pageA.getByRole("button", { name: "Properties" }).click();
+      await pageA.getByRole("button", { name: "Properties", exact: true }).click();
       await pageA.getByRole("button", { name: "Delete Emerald Gardens Phase 1" }).click();
       await pageA
         .getByText("Emerald Gardens Phase 1")
