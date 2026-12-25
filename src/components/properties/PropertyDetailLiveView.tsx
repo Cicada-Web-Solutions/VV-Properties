@@ -23,7 +23,6 @@ import {
   useLiveSettings,
 } from "@/components/providers/LiveDataProvider";
 import {
-  cn,
   formatArea,
   formatPropertyPrice,
   getInstagramEmbedUrl,
@@ -80,10 +79,7 @@ export function PropertyDetailLiveView({
   }
 
   const status = normalizeAvailabilityStatus(property.availability_status);
-  const statusBadgeClass =
-    status === "Prelaunch" || status === "Upcoming"
-      ? "bg-[#E0F2FE] text-[#0284C7] border border-[#38BDF8]/40"
-      : "bg-emerald-50 text-emerald-700 border border-emerald-200";
+  const showStatusBadge = status === "Prelaunch" || status === "Upcoming";
 
   const similar = allLiveProperties
     .filter(
@@ -144,14 +140,11 @@ export function PropertyDetailLiveView({
                 Featured
               </span>
             )}
-            <span
-              className={cn(
-                "px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em]",
-                statusBadgeClass
-              )}
-            >
-              {status}
-            </span>
+            {showStatusBadge && (
+              <span className="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em] bg-[#E0F2FE] text-[#0284C7] border border-[#38BDF8]/40">
+                {status}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">

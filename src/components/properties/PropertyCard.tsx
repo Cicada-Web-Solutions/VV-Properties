@@ -6,7 +6,7 @@ import {
   normalizeAvailabilityStatus,
   type Property,
 } from "@/types/database";
-import { cn, formatArea, formatPropertyPrice } from "@/lib/utils/format";
+import { formatArea, formatPropertyPrice } from "@/lib/utils/format";
 import { shouldBypassImageOptimizer } from "@/lib/firebase/storage";
 
 export function PropertyCard({ property }: { property: Property }) {
@@ -23,11 +23,7 @@ export function PropertyCard({ property }: { property: Property }) {
   const priceDisplay = formatPropertyPrice(property);
   const areaDisplay = formatArea(property.area_value, property.area_unit);
   const status = normalizeAvailabilityStatus(property.availability_status);
-
-  const statusBadgeClass =
-    status === "Prelaunch" || status === "Upcoming"
-      ? "bg-[#E0F2FE]/95 text-[#0284C7] border-[#38BDF8]/40"
-      : "bg-emerald-50/95 text-emerald-700 border-emerald-200";
+  const showStatusBadge = status === "Prelaunch" || status === "Upcoming";
 
   return (
     <Link
@@ -46,22 +42,21 @@ export function PropertyCard({ property }: { property: Property }) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#090D12]/55 via-transparent to-[#090D12]/15" />
 
-        {/* Top Badges: Ongoing status indicator; Prelaunch & Upcoming reuse existing Available badge styling */}
-        <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] border backdrop-blur-sm",
-              statusBadgeClass
+        {/* Top Badges: Show badge only for Prelaunch, Upcoming, and Featured; Ongoing displays cleanly without a status badge */}
+        {(property.is_featured || showStatusBadge) && (
+          <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-2">
+            {showStatusBadge && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] border backdrop-blur-sm bg-[#E0F2FE]/95 text-[#0284C7] border-[#38BDF8]/40">
+                {status}
+              </span>
             )}
-          >
-            {status}
-          </span>
-          {property.is_featured && (
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
-              Featured
-            </span>
-          )}
-        </div>
+            {property.is_featured && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.08em] bg-[#38BDF8] text-[#090D12]">
+                Featured
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Bottom-left Property Type Pill */}
         <div className="absolute bottom-4 left-4">

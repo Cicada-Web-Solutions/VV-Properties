@@ -365,17 +365,28 @@ async function main() {
       await pageA.getByText("Skyline Villas Control").first().waitFor({ timeout: 15000 });
     });
 
-    // STEP 4 (Test 1 — Ongoing): Device B (Mobile) verifies Ongoing project + uploaded cover & gallery images
-    await runStep("Test 1 (Ongoing) — Device B (Mobile): Sees Ongoing project on homepage, /properties & detail page with Ongoing indicator", async () => {
+    // STEP 4 (Test 1 — Ongoing): Device B (Mobile) verifies Ongoing project is visible WITHOUT an Ongoing badge + uploaded cover & gallery images
+    await runStep("Test 1 (Ongoing) — Device B (Mobile): Sees Ongoing project on homepage, /properties & detail page without Ongoing badge", async () => {
       await pageB.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
       await pageB.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 20000 });
+      const homeEmeraldCard = pageB.locator('a[href="/properties/emerald-gardens-phase-1"]').filter({ hasText: "₹85 Lakhs" }).first();
+      await homeEmeraldCard.waitFor({ timeout: 15000 });
+      assert.equal(
+        await homeEmeraldCard.getByText("Ongoing", { exact: true }).count(),
+        0,
+        "Homepage featured card must NOT display an Ongoing badge"
+      );
 
       await pageB.goto(`${BASE_URL}/properties`, { waitUntil: "domcontentloaded" });
       await pageB.getByText("Emerald Gardens Phase 1").first().waitFor({ timeout: 20000 });
       await pageB.getByText("₹85 Lakhs").first().waitFor({ timeout: 10000 });
 
       const emeraldCard = pageB.locator('a[href="/properties/emerald-gardens-phase-1"]').first();
-      await emeraldCard.getByText("Ongoing", { exact: true }).waitFor({ timeout: 10000 });
+      assert.equal(
+        await emeraldCard.getByText("Ongoing", { exact: true }).count(),
+        0,
+        "Catalogue property card must NOT display an Ongoing badge"
+      );
 
       const controlCard = pageB.locator('a[href="/properties/skyline-villas-control"]').first();
       await controlCard.getByText("Prelaunch", { exact: true }).waitFor({ timeout: 10000 });
@@ -413,8 +424,21 @@ async function main() {
         waitUntil: "domcontentloaded",
       });
       await pageB.getByRole("heading", { name: "Emerald Gardens Phase 1" }).waitFor({ timeout: 20000 });
-      await pageB.getByText("Ongoing", { exact: true }).first().waitFor({ timeout: 10000 });
+      assert.equal(
+        await pageB.getByText("Ongoing", { exact: true }).count(),
+        0,
+        "Detail page must NOT display an Ongoing badge"
+      );
       await pageB.getByText("24/7 Security", { exact: true }).first().waitFor({ timeout: 10000 });
+
+      // Refresh detail page and confirm Ongoing project stays visible without Ongoing badge
+      await pageB.reload({ waitUntil: "domcontentloaded" });
+      await pageB.getByRole("heading", { name: "Emerald Gardens Phase 1" }).waitFor({ timeout: 20000 });
+      assert.equal(
+        await pageB.getByText("Ongoing", { exact: true }).count(),
+        0,
+        "Detail page after refresh must NOT display an Ongoing badge"
+      );
 
       // Confirm 3 thumbnail images exist and load cleanly in PropertyGallery
       const thumbCount = await pageB.locator('button img[src*="/api/media/"]').count();
