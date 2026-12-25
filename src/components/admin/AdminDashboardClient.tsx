@@ -343,6 +343,11 @@ export function AdminDashboardClient({
     setPushPermission(perm);
   };
 
+  // Safely and idempotently migrate any legacy property statuses (e.g., Available -> Ongoing)
+  useEffect(() => {
+    void firebaseRepo.migrateLegacyPropertyStatuses().catch(() => null);
+  }, []);
+
   // Live Firestore subscriptions for Admin Dashboard (cross-device sync + live enquiries)
   useEffect(() => {
     const unsub = firebaseRepo.subscribeAdminData({
@@ -1007,9 +1012,14 @@ export function AdminDashboardClient({
 
   const stats = {
     total: properties.length,
-    available: properties.filter((p) => p.availability_status === "Available")
+    ongoing: properties.filter((p) => p.availability_status === "Ongoing")
       .length,
-    booked: properties.filter((p) => p.availability_status === "Booked").length,
+    soldOut: properties.filter((p) => p.availability_status === "Sold Out")
+      .length,
+    prelaunch: properties.filter((p) => p.availability_status === "Prelaunch")
+      .length,
+    upcoming: properties.filter((p) => p.availability_status === "Upcoming")
+      .length,
     featured: properties.filter((p) => p.is_featured).length,
     enquiries: enquiries.length,
     newEnquiries: enquiries.filter((e) => e.status === "New").length,
@@ -1271,7 +1281,7 @@ export function AdminDashboardClient({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
                 { label: "Total Properties", val: stats.total },
-                { label: "Available", val: stats.available },
+                { label: "Ongoing", val: stats.ongoing },
                 { label: "Featured", val: stats.featured },
                 { label: "Total Enquiries", val: stats.enquiries },
               ].map((card) => (
@@ -1469,7 +1479,17 @@ export function AdminDashboardClient({
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                        <span className="rounded-full bg-[#090D12]/80 backdrop-blur-xs text-white px-2.5 py-0.5 text-[11px] font-medium">
+                        <span
+                          className={cn(
+                            "rounded-full backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-medium border",
+                            p.availability_status === "Sold Out"
+                              ? "bg-red-950/90 text-red-100 border-red-400/40"
+                              : p.availability_status === "Prelaunch" ||
+                                p.availability_status === "Upcoming"
+                              ? "bg-[#E0F2FE]/95 text-[#0284C7] border-[#38BDF8]/40"
+                              : "bg-[#090D12]/80 text-white border-white/15"
+                          )}
+                        >
                           {p.availability_status}
                         </span>
                         <span
@@ -1482,6 +1502,11 @@ export function AdminDashboardClient({
                         >
                           {p.is_published ? "Published" : "Draft"}
                         </span>
+                        {p.is_published && p.availability_status === "Sold Out" && (
+                          <span className="rounded-full bg-[#090D12]/85 text-white/90 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium">
+                            Hidden Publicly
+                          </span>
+                        )}
                       </div>
                       {p.is_featured && (
                         <span className="absolute top-3 right-3 rounded-full bg-[#38BDF8] text-[#090D12] px-2.5 py-0.5 text-[11px] font-semibold">
@@ -2402,6 +2427,7 @@ export function AdminDashboardClient({
       {/* Modals */}
       {editingProperty !== undefined && (
         <PropertyEditorModal
+          key={editingProperty?.id ?? "new"}
           property={editingProperty}
           onClose={() => setEditingProperty(undefined)}
           onSaved={async () => {

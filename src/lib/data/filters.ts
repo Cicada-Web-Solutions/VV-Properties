@@ -1,5 +1,7 @@
 import {
   BUDGET_RANGES,
+  isPropertyPubliclyVisible,
+  normalizeAvailabilityStatus,
   type Property,
   type PropertyFilterParams,
 } from "@/types/database";
@@ -8,9 +10,9 @@ export function filterAndSortProperties(
   items: Property[],
   filters: PropertyFilterParams
 ): { filtered: Property[]; total: number } {
-  // Public catalog surfaces ALL published properties (Available, Booked, Sold)
-  // while keeping Drafts (is_published === false) strictly hidden.
-  let result = items.filter((p) => p.is_published !== false);
+  // Public catalog surfaces only published, non-sold-out projects
+  // (Ongoing, Prelaunch, Upcoming); Sold Out and Drafts remain strictly hidden.
+  let result = items.filter(isPropertyPubliclyVisible);
 
   if (filters.search?.trim()) {
     const q = filters.search.trim().toLowerCase();
@@ -40,8 +42,9 @@ export function filterAndSortProperties(
   }
 
   if (filters.availability && filters.availability !== "All") {
+    const targetStatus = normalizeAvailabilityStatus(filters.availability);
     result = result.filter(
-      (p) => p.availability_status === filters.availability
+      (p) => normalizeAvailabilityStatus(p.availability_status) === targetStatus
     );
   }
 

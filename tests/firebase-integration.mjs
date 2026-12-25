@@ -219,13 +219,14 @@ async function main() {
     await signOut(adminClient.auth);
   });
 
-  // 3. Super Admin CRUD: Properties (Available, Booked, Sold, Draft)
-  let availablePropId = "";
-  let bookedPropId = "";
-  let soldPropId = "";
+  // 3. Super Admin CRUD: Properties (Ongoing, Prelaunch, Upcoming, Sold Out, Draft)
+  let ongoingPropId = "";
+  let prelaunchPropId = "";
+  let upcomingPropId = "";
+  let soldOutPropId = "";
   let draftPropId = "";
 
-  await runTest("Super Admin creates Available, Booked, Sold, and Draft properties", async () => {
+  await runTest("Super Admin creates Ongoing, Prelaunch, Upcoming, Sold Out, and Draft properties", async () => {
     await signInWithEmailAndPassword(
       adminClient.auth,
       "superadmin@vvproperties.test",
@@ -242,7 +243,7 @@ async function main() {
       price: 5500000,
       price_label: "₹55 Lakhs",
       price_on_request: false,
-      availability_status: "Available",
+      availability_status: "Ongoing",
       is_featured: true,
       is_published: true,
       status: "active",
@@ -264,34 +265,47 @@ async function main() {
       ...overrides,
     });
 
-    availablePropId = (
+    ongoingPropId = (
       await addDoc(
         collection(adminClient.db, "properties"),
         makeProp({ title: "Green Meadows", slug: "green-meadows" })
       )
     ).id;
 
-    bookedPropId = (
+    prelaunchPropId = (
       await addDoc(
         collection(adminClient.db, "properties"),
         makeProp({
-          title: "Booked Villa",
-          slug: "booked-villa",
-          availability_status: "Booked",
-          status: "inactive",
+          title: "Prelaunch Villa Enclave",
+          slug: "prelaunch-villa-enclave",
+          availability_status: "Prelaunch",
+          status: "active",
           is_published: true,
         })
       )
     ).id;
 
-    soldPropId = (
+    upcomingPropId = (
       await addDoc(
         collection(adminClient.db, "properties"),
         makeProp({
-          title: "Sold Enclave",
-          slug: "sold-enclave",
-          availability_status: "Sold",
-          status: "sold",
+          title: "Upcoming Foothills Plots",
+          slug: "upcoming-foothills-plots",
+          availability_status: "Upcoming",
+          status: "active",
+          is_published: true,
+        })
+      )
+    ).id;
+
+    soldOutPropId = (
+      await addDoc(
+        collection(adminClient.db, "properties"),
+        makeProp({
+          title: "Sold Out Enclave",
+          slug: "sold-out-enclave",
+          availability_status: "Sold Out",
+          status: "sold_out",
           is_published: true,
         })
       )
@@ -303,30 +317,56 @@ async function main() {
         makeProp({
           title: "Hidden Draft Plot",
           slug: "hidden-draft-plot",
+          availability_status: "Ongoing",
           is_published: false,
           status: "draft",
         })
       )
     ).id;
 
-    assert.ok(availablePropId && bookedPropId && soldPropId && draftPropId);
+    assert.ok(
+      ongoingPropId &&
+        prelaunchPropId &&
+        upcomingPropId &&
+        soldOutPropId &&
+        draftPropId
+    );
   });
 
-  // 4. Public visitor reads Published properties (Available + Booked + Sold), blocked from Drafts & Private Collections
-  await runTest("Public visitor reads all Published properties (Available, Booked, Sold) and is denied Drafts", async () => {
+  // 4. Public visitor reads Published active properties (Ongoing + Prelaunch + Upcoming), blocked from Sold Out, Drafts & Private Collections
+  await runTest("Public visitor reads Ongoing, Prelaunch, Upcoming and is DENIED Sold Out and Drafts", async () => {
     const pubSnap = await getDocs(
-      query(collection(pub.db, "properties"), where("is_published", "==", true))
+      query(
+        collection(pub.db, "properties"),
+        where("status", "==", "active"),
+        where("is_published", "==", true)
+      )
     );
     const ids = pubSnap.docs.map((d) => d.id);
-    assert.equal(pubSnap.size, 3, "Public should see Available + Booked + Sold");
-    assert.ok(ids.includes(availablePropId));
-    assert.ok(ids.includes(bookedPropId));
-    assert.ok(ids.includes(soldPropId));
+    assert.equal(
+      pubSnap.size,
+      3,
+      "Public should see Ongoing + Prelaunch + Upcoming only"
+    );
+    assert.ok(ids.includes(ongoingPropId));
+    assert.ok(ids.includes(prelaunchPropId));
+    assert.ok(ids.includes(upcomingPropId));
+    assert.ok(!ids.includes(soldOutPropId), "Sold Out must NOT appear in public query");
     assert.ok(!ids.includes(draftPropId), "Draft must NOT appear in public query");
 
     await expectPermissionDenied(
+      getDoc(doc(pub.db, "properties", soldOutPropId)),
+      "public direct get on Sold Out property"
+    );
+    await expectPermissionDenied(
       getDoc(doc(pub.db, "properties", draftPropId)),
       "public direct get on Draft property"
+    );
+    await expectPermissionDenied(
+      getDocs(
+        query(collection(pub.db, "properties"), where("is_published", "==", true))
+      ),
+      "public is_published-only query without status == active"
     );
     await expectPermissionDenied(
       getDocs(collection(pub.db, "properties")),
@@ -344,6 +384,10 @@ async function main() {
       getDocs(collection(pub.db, "activity_logs")),
       "public read activity_logs"
     );
+
+    // Admin still reads ALL 5 properties including Sold Out & Draft
+    const adminSnap = await getDocs(collection(adminClient.db, "properties"));
+    assert.equal(adminSnap.size, 5, "Admin should see all 5 properties");
   });
 
   // 5. Public visitor enquiry submission validation
@@ -459,7 +503,7 @@ async function main() {
       "suspended admin reading draft"
     );
     await expectPermissionDenied(
-      updateDoc(doc(attackerClient.db, "properties", availablePropId), {
+      updateDoc(doc(attackerClient.db, "properties", ongoingPropId), {
         title: "Tampered",
       }),
       "suspended admin updating property"
@@ -615,23 +659,151 @@ async function main() {
       "public reading hidden testimonial"
     );
 
-    // Rename & change Available -> Sold -> verify public sees update -> delete -> verify removed
-    await updateDoc(doc(adminClient.db, "properties", availablePropId), {
+    // Transition Ongoing -> Sold Out -> verify hidden publicly -> Prelaunch -> Upcoming -> Ongoing -> delete
+    await updateDoc(doc(adminClient.db, "properties", ongoingPropId), {
       title: "Green Meadows Phase 2",
       price: 6200000,
       price_label: "₹62 Lakhs",
+      availability_status: "Sold Out",
+      status: "sold_out",
+    });
+    await expectPermissionDenied(
+      getDoc(doc(pub.db, "properties", ongoingPropId)),
+      "public direct get after property marked Sold Out"
+    );
+    const adminSoldDoc = await getDoc(doc(adminClient.db, "properties", ongoingPropId));
+    assert.equal(adminSoldDoc.data().availability_status, "Sold Out");
+    assert.equal(adminSoldDoc.data().is_published, true);
+
+    // Re-open as Prelaunch -> public sees Prelaunch immediately
+    await updateDoc(doc(adminClient.db, "properties", ongoingPropId), {
+      availability_status: "Prelaunch",
+      status: "active",
+    });
+    const prelaunchPubDoc = await getDoc(doc(pub.db, "properties", ongoingPropId));
+    assert.equal(prelaunchPubDoc.data().title, "Green Meadows Phase 2");
+    assert.equal(prelaunchPubDoc.data().availability_status, "Prelaunch");
+
+    // Transition to Upcoming -> public sees Upcoming immediately
+    await updateDoc(doc(adminClient.db, "properties", ongoingPropId), {
+      availability_status: "Upcoming",
+      status: "active",
+    });
+    const upcomingPubDoc = await getDoc(doc(pub.db, "properties", ongoingPropId));
+    assert.equal(upcomingPubDoc.data().availability_status, "Upcoming");
+
+    await deleteDoc(doc(adminClient.db, "properties", ongoingPropId));
+    const afterDelSnap = await getDocs(
+      query(
+        collection(pub.db, "properties"),
+        where("status", "==", "active"),
+        where("is_published", "==", true)
+      )
+    );
+    assert.ok(!afterDelSnap.docs.some((d) => d.id === ongoingPropId));
+  });
+
+  // 10b. Safe, idempotent legacy status migration verification (Available -> Ongoing, Sold/Booked -> Sold Out)
+  await runTest("Safe idempotent migration preserves all fields and timestamps while migrating legacy statuses", async () => {
+    const { computeMigratedStatusFields } = await import(
+      "../scripts/migrate-property-statuses.mjs"
+    );
+    const origCreated = "2026-06-01T10:00:00.000Z";
+    const origUpdated = "2026-06-15T12:00:00.000Z";
+
+    const legacyAvailRef = await addDoc(collection(adminClient.db, "properties"), {
+      title: "Legacy Available Project",
+      slug: "legacy-available-project",
+      availability_status: "Available",
+      status: "active",
+      is_published: true,
+      cover_image_url: "/images/plot-layout.jpg",
+      images: [{ id: "leg-1", image_url: "/images/plot-layout.jpg", is_cover: true }],
+      amenities: ["Blacktop Roads"],
+      price: 4500000,
+      location: "Vadavalli, Coimbatore",
+      created_at: origCreated,
+      updated_at: origUpdated,
+    });
+
+    const legacySoldRef = await addDoc(collection(adminClient.db, "properties"), {
+      title: "Legacy Sold Project",
+      slug: "legacy-sold-project",
       availability_status: "Sold",
       status: "sold",
+      is_published: true,
+      cover_image_url: "/images/villa-duplex.jpg",
+      created_at: origCreated,
+      updated_at: origUpdated,
     });
-    const updatedPubDoc = await getDoc(doc(pub.db, "properties", availablePropId));
-    assert.equal(updatedPubDoc.data().title, "Green Meadows Phase 2");
-    assert.equal(updatedPubDoc.data().availability_status, "Sold");
 
-    await deleteDoc(doc(adminClient.db, "properties", availablePropId));
-    const afterDelSnap = await getDocs(
-      query(collection(pub.db, "properties"), where("is_published", "==", true))
+    const legacyDraftRef = await addDoc(collection(adminClient.db, "properties"), {
+      title: "Legacy Draft Project",
+      slug: "legacy-draft-project",
+      availability_status: "Available",
+      status: "draft",
+      is_published: false,
+      created_at: origCreated,
+      updated_at: origUpdated,
+    });
+
+    for (const refDoc of [legacyAvailRef, legacySoldRef, legacyDraftRef]) {
+      const snap = await getDoc(refDoc);
+      const plan = computeMigratedStatusFields(snap.data());
+      assert.equal(plan.needsUpdate, true);
+      await updateDoc(refDoc, {
+        availability_status: plan.availability_status,
+        status: plan.status,
+      });
+    }
+
+    // Verify migrated state + preserved timestamps/images/draft states
+    const migratedAvail = (await getDoc(legacyAvailRef)).data();
+    assert.equal(migratedAvail.availability_status, "Ongoing");
+    assert.equal(migratedAvail.status, "active");
+    assert.equal(migratedAvail.is_published, true);
+    assert.equal(migratedAvail.cover_image_url, "/images/plot-layout.jpg");
+    assert.deepEqual(migratedAvail.amenities, ["Blacktop Roads"]);
+    assert.equal(migratedAvail.created_at, origCreated);
+    assert.equal(migratedAvail.updated_at, origUpdated);
+
+    const migratedSold = (await getDoc(legacySoldRef)).data();
+    assert.equal(migratedSold.availability_status, "Sold Out");
+    assert.equal(migratedSold.status, "sold_out");
+    assert.equal(migratedSold.is_published, true);
+    assert.equal(migratedSold.created_at, origCreated);
+    assert.equal(migratedSold.updated_at, origUpdated);
+
+    const migratedDraft = (await getDoc(legacyDraftRef)).data();
+    assert.equal(migratedDraft.availability_status, "Ongoing");
+    assert.equal(migratedDraft.status, "draft");
+    assert.equal(migratedDraft.is_published, false);
+    assert.equal(migratedDraft.created_at, origCreated);
+
+    // Idempotency check: second pass requires 0 updates
+    for (const refDoc of [legacyAvailRef, legacySoldRef, legacyDraftRef]) {
+      const snap = await getDoc(refDoc);
+      const plan2 = computeMigratedStatusFields(snap.data());
+      assert.equal(plan2.needsUpdate, false, "Migration must be idempotent");
+    }
+
+    // Public visibility post-migration: migratedAvail visible, migratedSold & migratedDraft denied
+    const pubAvail = await getDoc(doc(pub.db, "properties", legacyAvailRef.id));
+    assert.ok(pubAvail.exists());
+    await expectPermissionDenied(
+      getDoc(doc(pub.db, "properties", legacySoldRef.id)),
+      "public reading migrated Sold Out doc"
     );
-    assert.ok(!afterDelSnap.docs.some((d) => d.id === availablePropId));
+    await expectPermissionDenied(
+      getDoc(doc(pub.db, "properties", legacyDraftRef.id)),
+      "public reading migrated Draft doc"
+    );
+
+    await Promise.all([
+      deleteDoc(legacyAvailRef),
+      deleteDoc(legacySoldRef),
+      deleteDoc(legacyDraftRef),
+    ]);
   });
 
   // 11. Media Library (Spark) + Firebase Storage Rules (Optional Blaze)

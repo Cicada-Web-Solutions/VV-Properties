@@ -29,6 +29,7 @@ import {
 import { slugify } from "@/lib/utils/format";
 import {
   ENQUIRY_NOTIFICATION_EMAILS,
+  normalizeAvailabilityStatus,
   type AvailabilityStatus,
   BlogPost,
   Enquiry,
@@ -104,25 +105,51 @@ function toTeamPropertyType(type: PropertyType): string {
   }
 }
 
+export function toFirestorePropertyStatus(
+  isPublished: boolean,
+  availability: AvailabilityStatus
+): "active" | "sold_out" | "draft" {
+  if (!isPublished) return "draft";
+  return normalizeAvailabilityStatus(availability) === "Sold Out"
+    ? "sold_out"
+    : "active";
+}
+
 function mapStatusFromFirestore(data: DocumentData): {
   availability: AvailabilityStatus;
   published: boolean;
 } {
-  if (data.availability_status) {
+  const rawStatus = String(data.status ?? "").trim().toLowerCase();
+  const published =
+    typeof data.is_published === "boolean"
+      ? data.is_published
+      : rawStatus !== "draft";
+
+  if (
+    data.availability_status !== undefined &&
+    data.availability_status !== null &&
+    String(data.availability_status).trim() !== ""
+  ) {
+    const rawAvail = String(data.availability_status).trim().toLowerCase();
+    if (
+      rawAvail === "available" &&
+      (rawStatus === "sold_out" || rawStatus === "sold")
+    ) {
+      return { availability: "Sold Out", published };
+    }
     return {
-      availability: data.availability_status as AvailabilityStatus,
-      published: data.is_published ?? data.status !== "draft",
+      availability: normalizeAvailabilityStatus(
+        data.availability_status,
+        data.status
+      ),
+      published,
     };
   }
-  const st = String(data.status || "active").toLowerCase();
-  if (st === "sold") {
-    return { availability: "Sold", published: Boolean(data.is_published ?? true) };
-  }
-  if (st === "inactive" || st === "booked") {
-    return { availability: "Booked", published: Boolean(data.is_published ?? true) };
-  }
-  if (st === "draft") return { availability: "Available", published: false };
-  return { availability: "Available", published: true };
+
+  return {
+    availability: normalizeAvailabilityStatus(data.status),
+    published,
+  };
 }
 
 export function mapFirestoreProperty(id: string, data: DocumentData): Property {
@@ -1021,6 +1048,10 @@ export const firebaseRepo = {
       }))
       .filter((v) => Boolean(v.url));
 
+    const normalizedAvailability = normalizeAvailabilityStatus(
+      input.availability_status
+    );
+
     if (!isFirebaseConfigured) {
       const id = existingId || `prop-${Date.now()}`;
       const now = new Date().toISOString();
@@ -1035,6 +1066,7 @@ export const firebaseRepo = {
       previewStore.mutate((draft) => {
         const nextProp: Property = {
           ...input,
+          availability_status: normalizedAvailability,
           id,
           cover_image_url: coverUrl,
           images: mappedImages,
@@ -1092,11 +1124,10 @@ export const firebaseRepo = {
       display_order: idx,
     }));
 
-    const firestoreStatus = !input.is_published
-      ? "draft"
-      : input.availability_status === "Booked"
-      ? "inactive"
-      : "active";
+    const firestoreStatus = toFirestorePropertyStatus(
+      Boolean(input.is_published),
+      normalizedAvailability
+    );
 
     const { galleryImages: _ignoredGallery, ...cleanInput } = input;
     void _ignoredGallery;
@@ -1104,6 +1135,7 @@ export const firebaseRepo = {
     const nowIso = new Date().toISOString();
     const docPayload = {
       ...cleanInput,
+      availability_status: normalizedAvailability,
       slug: resolvedSlug,
       is_demo: Boolean(input.is_demo),
       images: mappedImages,
@@ -1141,7 +1173,7 @@ export const firebaseRepo = {
       await updateDoc(targetRef, docPayload);
       void adminLogs.append(
         "PROPERTY_UPDATED",
-        `${input.title} (${input.property_type}, ${input.availability_status}, ${
+        `${input.title} (${input.property_type}, ${normalizedAvailability}, ${
           input.is_published ? "Published" : "Draft"
         })`
       );
@@ -1219,19 +1251,17 @@ export const firebaseRepo = {
 
     const snap = await getDoc(doc(db, PROPERTIES_COL, id));
     const currentAvail = snap.exists()
-      ? (snap.data().availability_status as AvailabilityStatus | undefined)
-      : "Available";
+      ? normalizeAvailabilityStatus(
+          snap.data().availability_status,
+          snap.data().status
+        )
+      : "Ongoing";
 
-    const nextStatus = !isPublished
-      ? "draft"
-      : currentAvail === "Sold"
-      ? "sold"
-      : currentAvail === "Booked"
-      ? "inactive"
-      : "active";
+    const nextStatus = toFirestorePropertyStatus(isPublished, currentAvail);
 
     await updateDoc(doc(db, PROPERTIES_COL, id), {
       is_published: isPublished,
+      availability_status: currentAvail,
       status: nextStatus,
       updatedAt: serverTimestamp(),
       updated_at: new Date().toISOString(),
@@ -1240,6 +1270,68 @@ export const firebaseRepo = {
       isPublished ? "PROPERTY_PUBLISHED" : "PROPERTY_UNPUBLISHED",
       `Property ${snap.exists() ? String(snap.data().title || id) : id}`
     );
+  },
+
+  /**
+   * Safely and idempotently migrates legacy property status values
+   * (e.g., Available -> Ongoing, Sold / Booked -> Sold Out) in Firestore
+   * while preserving all IDs, images, amenities, descriptions, pricing,
+   * location, draft/published states, and creation/update timestamps.
+   */
+  async migrateLegacyPropertyStatuses(): Promise<{
+    inspected: number;
+    migrated: number;
+  }> {
+    if (!isFirebaseConfigured) {
+      let inspected = 0;
+      let migrated = 0;
+      previewStore.mutate((draft) => {
+        inspected = draft.properties.length;
+        draft.properties = draft.properties.map((p) => {
+          const normalized = normalizeAvailabilityStatus(p.availability_status);
+          if (p.availability_status !== normalized) {
+            migrated++;
+            return { ...p, availability_status: normalized };
+          }
+          return p;
+        });
+      });
+      return { inspected, migrated };
+    }
+
+    const { db } = getFirebaseServices();
+    if (!db) return { inspected: 0, migrated: 0 };
+
+    const snap = await getDocs(collection(db, PROPERTIES_COL));
+    let migrated = 0;
+
+    for (const d of snap.docs) {
+      const data = d.data();
+      const { availability, published } = mapStatusFromFirestore(data);
+      const expectedStatus = toFirestorePropertyStatus(published, availability);
+
+      const needsUpdate =
+        data.availability_status !== availability ||
+        data.status !== expectedStatus;
+
+      if (needsUpdate) {
+        // Update ONLY status fields — preserve IDs, images, timestamps, and all other data intact
+        await updateDoc(doc(db, PROPERTIES_COL, d.id), {
+          availability_status: availability,
+          status: expectedStatus,
+        });
+        migrated++;
+      }
+    }
+
+    if (migrated > 0) {
+      void adminLogs.append(
+        "PROPERTIES_STATUS_MIGRATED",
+        `Safely migrated ${migrated} of ${snap.size} project status records to Ongoing/Sold Out/Prelaunch/Upcoming`
+      );
+    }
+
+    return { inspected: snap.size, migrated };
   },
 
   async seedInitialData(): Promise<{

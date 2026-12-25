@@ -158,10 +158,9 @@ export async function getGoogleReviews(
   const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
   const serpKey = process.env.SERPAPI_API_KEY?.trim();
   const placeId = placeIdOverride?.trim() || process.env.GOOGLE_PLACE_ID?.trim();
-  const fetchedAt = new Date().toISOString();
 
   if (!apiKey || !placeId) {
-    return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
+    return { ...VERIFIED_GMB_REVIEWS };
   }
 
   const collectedLive: GoogleReviewItem[] = [];
@@ -343,9 +342,8 @@ export async function getGoogleReviews(
       totalReviews: Math.max(totalReviews, merged.length),
       reviews: merged,
       source: usedLiveSource ? "google_places_api" : "google_business_snapshot",
-      fetchedAt,
     };
   } catch {
-    return { ...VERIFIED_GMB_REVIEWS, fetchedAt };
+    return { ...VERIFIED_GMB_REVIEWS };
   }
 }

@@ -28,7 +28,12 @@ import {
   getInstagramEmbedUrl,
   getYouTubeEmbedUrl,
 } from "@/lib/utils/format";
-import type { Property, SiteSettings } from "@/types/database";
+import {
+  isPropertyPubliclyVisible,
+  normalizeAvailabilityStatus,
+  type Property,
+  type SiteSettings,
+} from "@/types/database";
 
 export function PropertyDetailLiveView({
   slug,
@@ -45,7 +50,7 @@ export function PropertyDetailLiveView({
   const liveSettings = useLiveSettings(initialSettings);
   const allLiveProperties = useLiveProperties(initialSimilar);
 
-  if (removed) {
+  if (removed || !isPropertyPubliclyVisible(property)) {
     return (
       <div className="pt-28 sm:pt-36 pb-16">
         <div className="vv-wrap max-w-2xl text-center">
@@ -54,8 +59,9 @@ export function PropertyDetailLiveView({
               This listing is no longer available
             </h1>
             <p className="text-[15px] text-[#737373]">
-              The property you were viewing has been unpublished or removed by
-              our team. Explore other active listings across Coimbatore.
+              The project you were viewing is currently unavailable, sold out,
+              or has been unpublished by our team. Explore other active projects
+              across Coimbatore.
             </p>
             <div className="pt-2">
               <Link
@@ -72,8 +78,16 @@ export function PropertyDetailLiveView({
     );
   }
 
+  const status = normalizeAvailabilityStatus(property.availability_status);
+  const showStatusBadge = status === "Prelaunch" || status === "Upcoming";
+
   const similar = allLiveProperties
-    .filter((p) => p.id !== property.id && p.slug !== property.slug)
+    .filter(
+      (p) =>
+        isPropertyPubliclyVisible(p) &&
+        p.id !== property.id &&
+        p.slug !== property.slug
+    )
     .sort((a, b) => {
       const aScore =
         (a.property_type === property.property_type ? 2 : 0) +
@@ -126,14 +140,9 @@ export function PropertyDetailLiveView({
                 Featured
               </span>
             )}
-            {property.availability_status === "Sold" && (
-              <span className="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em] bg-[#090D12] text-white">
-                Sold
-              </span>
-            )}
-            {property.availability_status === "Booked" && (
-              <span className="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em] bg-amber-100 text-amber-900 border border-amber-300">
-                Booked
+            {showStatusBadge && (
+              <span className="px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.08em] bg-[#E0F2FE] text-[#0284C7] border border-[#38BDF8]/40">
+                {status}
               </span>
             )}
           </div>

@@ -104,10 +104,11 @@ service cloud.firestore {
     }
 
     // 2. Properties Collection
-    // - Public visitors can read ALL published properties; drafts hidden.
-    // - Admins can create/update; ONLY super_admin can delete.
+    // - Public visitors can ONLY read published, active (Ongoing, Prelaunch, Upcoming) properties;
+    //   Drafts (`status == 'draft'` / `is_published == false`) and Sold Out (`status == 'sold_out'`) are strictly hidden.
+    // - Admins can read/create/update all properties; ONLY super_admin can delete.
     match /properties/{propertyId} {
-      allow read: if resource.data.is_published == true || isAdmin();
+      allow read: if (resource.data.is_published == true && resource.data.status == 'active') || isAdmin();
       allow create, update: if isAdmin();
       allow delete: if isSuperAdmin();
     }
